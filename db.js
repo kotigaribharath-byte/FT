@@ -1,0 +1,455 @@
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getCountryByCode } from './countries.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const USE_POSTGRES = Boolean(process.env.DATABASE_URL);
+
+let adapter = null;
+let initPromise = null;
+
+function toPgPlaceholders(sql) {
+  let index = 0;
+  return sql.replace(/\?/g, () => `$${++index}`);
+}
+
+async function createSqliteAdapter() {
+  const { DatabaseSync } = await import('node:sqlite');
+  const dbPath = process.env.DB_PATH || path.join(__dirname, 'finance.db');
+  const sqlite = new DatabaseSync(dbPath);
+  sqlite.exec('PRAGMA foreign_keys = ON;');
+
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      username TEXT UNIQUE,
+      password_hash TEXT,
+      country_code TEXT NOT NULL DEFAULT 'IN',
+      role TEXT NOT NULL DEFAULT 'student' CHECK(role IN ('student', 'employee')),
+      is_guest INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+      color TEXT NOT NULL DEFAULT '#6366f1',
+      audience TEXT NOT NULL DEFAULT 'all' CHECK(audience IN ('all', 'student', 'employee'))
+    );
+
+    CREATE TABLE IF NOT EXISTS transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER,
+      type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+      amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
+      category_id INTEGER NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      date TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (category_id) REFERENCES categories(id)
+    );
+  `);
+
+  // Safe v1 migrations for existing local finance.db files
+  const catCols = sqlite.prepare('PRAGMA table_info(categories)').all();
+  if (!catCols.some((c) => c.name === 'audience')) {
+    sqlite.exec(
+      "ALTER TABLE categories ADD COLUMN audience TEXT NOT NULL DEFAULT 'all' CHECK(audience IN ('all', 'student', 'employee'))"
+    );
+  }
+  const txCols = sqlite.prepare('PRAGMA table_info(transactions)').all();
+  if (!txCols.some((c) => c.name === 'user_id')) {
+    sqlite.exec(
+      'ALTER TABLE transactions ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE'
+    );
+  }
+
+  return {
+    async all(sql, params = []) {
+      return sqlite.prepare(sql).all(...params);
+    },
+    async get(sql, params = []) {
+      return sqlite.prepare(sql).get(...params) || null;
+    },
+    async run(sql, params = []) {
+      const info = sqlite.prepare(sql).run(...params);
+      return { changes: info.changes };
+    },
+  };
+}
+
+async function createPostgresAdapter() {
+  const { Pool } = await import('pg');
+  const isLocal = process.env.DATABASE_URL.includes('localhost') ||
+    process.env.DATABASE_URL.includes('127.0.0.1');
+
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: isLocal ? false : { rejectUnauthorized: false },
+  });
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      username TEXT UNIQUE,
+      password_hash TEXT,
+      country_code TEXT NOT NULL DEFAULT 'IN',
+      role TEXT NOT NULL DEFAULT 'student' CHECK(role IN ('student', 'employee')),
+      is_guest INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::TEXT)
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::TEXT)
+    );
+
+    CREATE TABLE IF NOT EXISTS categories (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+      color TEXT NOT NULL DEFAULT '#6366f1',
+      audience TEXT NOT NULL DEFAULT 'all' CHECK(audience IN ('all', 'student', 'employee'))
+    );
+
+    CREATE TABLE IF NOT EXISTS transactions (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+      amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
+      category_id INTEGER NOT NULL REFERENCES categories(id),
+      description TEXT NOT NULL DEFAULT '',
+      date TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::TEXT)
+    );
+  `);
+
+  return {
+    async all(sql, params = []) {
+      const res = await pool.query(toPgPlaceholders(sql), params);
+      return res.rows;
+    },
+    async get(sql, params = []) {
+      const res = await pool.query(toPgPlaceholders(sql), params);
+      return res.rows[0] || null;
+    },
+    async run(sql, params = []) {
+      const res = await pool.query(toPgPlaceholders(sql), params);
+      return { changes: res.rowCount };
+    },
+  };
+}
+
+const DEFAULT_CATEGORIES = [
+  { name: 'Salary', type: 'income', color: '#10b981', audience: 'employee' },
+  { name: 'Freelance', type: 'income', color: '#06b6d4', audience: 'employee' },
+  { name: 'Other Income', type: 'income', color: '#3b82f6', audience: 'employee' },
+  { name: 'Pocket Money', type: 'income', color: '#10b981', audience: 'student' },
+  { name: 'Scholarship / Stipend', type: 'income', color: '#06b6d4', audience: 'student' },
+  { name: 'Part-Time', type: 'income', color: '#3b82f6', audience: 'student' },
+  { name: 'Food', type: 'expense', color: '#f59e0b', audience: 'all' },
+  { name: 'Rent', type: 'expense', color: '#ef4444', audience: 'all' },
+  { name: 'Transport', type: 'expense', color: '#8b5cf6', audience: 'all' },
+  { name: 'Shopping', type: 'expense', color: '#ec4899', audience: 'all' },
+  { name: 'Bills', type: 'expense', color: '#f97316', audience: 'all' },
+  { name: 'Other Expense', type: 'expense', color: '#64748b', audience: 'all' },
+];
+
+async function getDb() {
+  if (adapter) return adapter;
+  if (!initPromise) {
+    initPromise = (async () => {
+      const instance = USE_POSTGRES
+        ? await createPostgresAdapter()
+        : await createSqliteAdapter();
+
+      for (const cat of DEFAULT_CATEGORIES) {
+        await instance.run(
+          `
+          INSERT INTO categories (name, type, color, audience)
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT(name) DO UPDATE SET audience = excluded.audience
+        `,
+          [cat.name, cat.type, cat.color, cat.audience]
+        );
+      }
+      adapter = instance;
+      return adapter;
+    })();
+  }
+  return initPromise;
+}
+
+// --- Password & Session Helpers ---
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  if (!storedHash || !storedHash.includes(':')) return false;
+  const [salt, keyHex] = storedHash.split(':');
+  const derived = crypto.scryptSync(password, salt, 64);
+  const storedKey = Buffer.from(keyHex, 'hex');
+  if (derived.length !== storedKey.length) return false;
+  return crypto.timingSafeEqual(derived, storedKey);
+}
+
+async function createSession(db, userId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  await db.run('INSERT INTO sessions (token, user_id) VALUES (?, ?)', [token, userId]);
+  return token;
+}
+
+function formatUserRow(row) {
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    name: row.name,
+    username: row.username,
+    country_code: row.country_code,
+    country: getCountryByCode(row.country_code),
+    role: row.role,
+    is_guest: Boolean(row.is_guest),
+  };
+}
+
+// --- Auth & User Functions ---
+
+export async function registerUser({ name, username, password, countryCode, role }) {
+  const db = await getDb();
+  const cleanName = name.trim();
+  const cleanUsername = username.trim().toLowerCase();
+
+  const existing = await db.get('SELECT id FROM users WHERE username = ?', [cleanUsername]);
+  if (existing) {
+    throw new Error('Username is already taken');
+  }
+
+  const passwordHash = hashPassword(password);
+  const user = await db.get(
+    `
+    INSERT INTO users (name, username, password_hash, country_code, role, is_guest)
+    VALUES (?, ?, ?, ?, ?, 0)
+    RETURNING id, name, username, country_code, role, is_guest
+  `,
+    [cleanName, cleanUsername, passwordHash, countryCode, role]
+  );
+
+  const token = await createSession(db, user.id);
+  return { user: formatUserRow(user), token };
+}
+
+export async function loginUser({ username, password }) {
+  const db = await getDb();
+  const cleanUsername = username.trim().toLowerCase();
+  const user = await db.get(
+    'SELECT id, name, username, password_hash, country_code, role, is_guest FROM users WHERE username = ? AND is_guest = 0',
+    [cleanUsername]
+  );
+
+  if (!user || !verifyPassword(password, user.password_hash)) {
+    throw new Error('Invalid username or password');
+  }
+
+  const token = await createSession(db, user.id);
+  return { user: formatUserRow(user), token };
+}
+
+export async function createGuestUser({ name = 'Guest', countryCode, role }) {
+  const db = await getDb();
+  const cleanName = name.trim() || 'Guest';
+  const user = await db.get(
+    `
+    INSERT INTO users (name, username, password_hash, country_code, role, is_guest)
+    VALUES (?, NULL, NULL, ?, ?, 1)
+    RETURNING id, name, username, country_code, role, is_guest
+  `,
+    [cleanName, countryCode, role]
+  );
+
+  const token = await createSession(db, user.id);
+  return { user: formatUserRow(user), token };
+}
+
+export async function getUserBySessionToken(token) {
+  if (!token) return null;
+  const db = await getDb();
+  const row = await db.get(
+    `
+    SELECT u.id, u.name, u.username, u.country_code, u.role, u.is_guest
+    FROM sessions s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.token = ?
+  `,
+    [token]
+  );
+  return formatUserRow(row);
+}
+
+export async function deleteSession(token) {
+  if (!token) return;
+  const db = await getDb();
+  await db.run('DELETE FROM sessions WHERE token = ?', [token]);
+}
+
+export async function updateUserProfile(userId, { countryCode, role }) {
+  const db = await getDb();
+  await db.run('UPDATE users SET country_code = ?, role = ? WHERE id = ?', [
+    countryCode,
+    role,
+    userId,
+  ]);
+  const row = await db.get(
+    'SELECT id, name, username, country_code, role, is_guest FROM users WHERE id = ?',
+    [userId]
+  );
+  return formatUserRow(row);
+}
+
+// --- Category & Transaction Functions ---
+
+export async function getCategories({ type, role } = {}) {
+  const db = await getDb();
+  const conditions = [];
+  const params = [];
+
+  if (type) {
+    conditions.push('type = ?');
+    params.push(type);
+  }
+  if (role === 'student' || role === 'employee') {
+    conditions.push("(audience = 'all' OR audience = ?)");
+    params.push(role);
+  }
+
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  return db.all(`SELECT id, name, type, color, audience FROM categories ${where} ORDER BY id`, params);
+}
+
+const TRANSACTION_SELECT = `
+  SELECT
+    t.id,
+    t.type,
+    t.amount_cents,
+    t.category_id,
+    c.name AS category_name,
+    c.color AS category_color,
+    t.description,
+    t.date,
+    t.created_at
+  FROM transactions t
+  JOIN categories c ON c.id = t.category_id
+`;
+
+export async function getTransactions(userId, { type, categoryId } = {}) {
+  const db = await getDb();
+  const conditions = ['t.user_id = ?'];
+  const params = [userId];
+
+  if (type) {
+    conditions.push('t.type = ?');
+    params.push(type);
+  }
+  if (categoryId) {
+    conditions.push('t.category_id = ?');
+    params.push(Number(categoryId));
+  }
+
+  return db.all(
+    `${TRANSACTION_SELECT} WHERE ${conditions.join(' AND ')} ORDER BY t.date DESC, t.id DESC`,
+    params
+  );
+}
+
+export async function createTransaction(userId, { type, amountCents, categoryId, description = '', date }) {
+  const db = await getDb();
+  const category = await db.get('SELECT id, type FROM categories WHERE id = ?', [Number(categoryId)]);
+
+  if (!category) {
+    throw new Error('Category not found');
+  }
+  if (category.type !== type) {
+    throw new Error(`Category belongs to ${category.type}, not ${type}`);
+  }
+
+  const inserted = await db.get(
+    `
+    INSERT INTO transactions (user_id, type, amount_cents, category_id, description, date)
+    VALUES (?, ?, ?, ?, ?, ?)
+    RETURNING id
+  `,
+    [userId, type, amountCents, Number(categoryId), description.trim(), date]
+  );
+
+  return db.get(`${TRANSACTION_SELECT} WHERE t.id = ?`, [inserted.id]);
+}
+
+export async function deleteTransaction(userId, id) {
+  const db = await getDb();
+  const result = await db.run('DELETE FROM transactions WHERE id = ? AND user_id = ?', [
+    Number(id),
+    userId,
+  ]);
+  return result.changes > 0;
+}
+
+export async function getSummary(userId) {
+  const db = await getDb();
+  const totals = await db.get(
+    `
+    SELECT
+      COALESCE(SUM(CASE WHEN type = 'income' THEN amount_cents ELSE 0 END), 0) AS income_cents,
+      COALESCE(SUM(CASE WHEN type = 'expense' THEN amount_cents ELSE 0 END), 0) AS expense_cents
+    FROM transactions
+    WHERE user_id = ?
+  `,
+    [userId]
+  );
+
+  const byCategory = await db.all(
+    `
+    SELECT
+      c.id,
+      c.name,
+      c.type,
+      c.color,
+      COALESCE(SUM(t.amount_cents), 0) AS total_cents
+    FROM categories c
+    JOIN transactions t ON t.category_id = c.id AND t.user_id = ?
+    GROUP BY c.id, c.name, c.type, c.color
+    HAVING COALESCE(SUM(t.amount_cents), 0) > 0
+    ORDER BY total_cents DESC
+  `,
+    [userId]
+  );
+
+  const incomeCents = Number(totals?.income_cents || 0);
+  const expenseCents = Number(totals?.expense_cents || 0);
+
+  return {
+    income_cents: incomeCents,
+    expense_cents: expenseCents,
+    balance_cents: incomeCents - expenseCents,
+    by_category: byCategory.map((row) => ({
+      ...row,
+      id: Number(row.id),
+      total_cents: Number(row.total_cents),
+    })),
+  };
+}

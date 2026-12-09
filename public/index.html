@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finance Tracker</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <!-- Auth Screen: Login / Register / Guest -->
+  <section id="auth-screen" class="auth-wrapper" hidden>
+    <div class="card auth-card">
+      <div class="auth-header">
+        <div class="brand-row">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+              <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+            </svg>
+          </div>
+          <div>
+            <h1>Finance Tracker</h1>
+            <p class="subtitle">Smart money tracking built for your country &amp; lifestyle</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist" aria-label="Authentication options">
+        <button type="button" class="auth-tab active" data-tab="login">Login</button>
+        <button type="button" class="auth-tab" data-tab="register">Register</button>
+        <button type="button" class="auth-tab" data-tab="guest">Use as Guest</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="tx-form">
+        <div class="field">
+          <label for="login-username">Username</label>
+          <input id="login-username" type="text" placeholder="Enter your username" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+        </div>
+        <p id="login-error" class="form-error" hidden></p>
+        <button type="submit" class="btn-primary">Log In</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="tx-form" hidden>
+        <div class="field-row">
+          <div class="field">
+            <label for="reg-name">Full Name</label>
+            <input id="reg-name" type="text" placeholder="e.g. Bharath" minlength="2" required />
+          </div>
+          <div class="field">
+            <label for="reg-username">Username</label>
+            <input id="reg-username" type="text" placeholder="e.g. bharath99" minlength="3" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="reg-password">Password</label>
+          <input id="reg-password" type="password" placeholder="Min 4 characters" minlength="4" autocomplete="new-password" required />
+        </div>
+        <div class="field">
+          <label for="reg-country">Country (sets your currency)</label>
+          <select id="reg-country" required></select>
+        </div>
+        <div class="field">
+          <label>I am a...</label>
+          <div class="role-cards" data-target="reg-role">
+            <button type="button" class="role-card active" data-role="student">
+              <span class="role-emoji">🎓</span>
+              <span class="role-title">Student</span>
+              <span class="role-desc">Tracks Pocket Money</span>
+            </button>
+            <button type="button" class="role-card" data-role="employee">
+              <span class="role-emoji">💼</span>
+              <span class="role-title">Employee</span>
+              <span class="role-desc">Tracks Income</span>
+            </button>
+          </div>
+          <input id="reg-role" type="hidden" value="student" />
+        </div>
+        <p id="register-error" class="form-error" hidden></p>
+        <button type="submit" class="btn-primary">Create Account</button>
+      </form>
+
+      <!-- Guest Form -->
+      <form id="guest-form" class="tx-form" hidden>
+        <div class="field">
+          <label for="guest-name">Display Name (optional)</label>
+          <input id="guest-name" type="text" placeholder="Guest" />
+        </div>
+        <div class="field">
+          <label for="guest-country">Country (sets your currency)</label>
+          <select id="guest-country" required></select>
+        </div>
+        <div class="field">
+          <label>I am a...</label>
+          <div class="role-cards" data-target="guest-role">
+            <button type="button" class="role-card active" data-role="student">
+              <span class="role-emoji">🎓</span>
+              <span class="role-title">Student</span>
+              <span class="role-desc">Tracks Pocket Money</span>
+            </button>
+            <button type="button" class="role-card" data-role="employee">
+              <span class="role-emoji">💼</span>
+              <span class="role-title">Employee</span>
+              <span class="role-desc">Tracks Income</span>
+            </button>
+          </div>
+          <input id="guest-role" type="hidden" value="student" />
+        </div>
+        <p id="guest-error" class="form-error" hidden></p>
+        <button type="submit" class="btn-primary">Continue as Guest</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Main Tracker Screen -->
+  <div id="app-screen" class="container" hidden>
+    <header class="header">
+      <div class="brand-row">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+            <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+          </svg>
+        </div>
+        <div>
+          <h1>Finance Tracker</h1>
+          <p class="subtitle">
+            Welcome back, <strong id="user-name">User</strong>
+            <span id="user-badge" class="badge">Guest</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <select id="profile-country" aria-label="Change country"></select>
+        <select id="profile-role" aria-label="Change role">
+          <option value="student">🎓 Student</option>
+          <option value="employee">💼 Employee</option>
+        </select>
+        <button id="theme-toggle" type="button" class="btn-icon" aria-label="Toggle dark mode" title="Toggle theme">
+          🌙
+        </button>
+        <button id="logout-btn" type="button" class="btn-secondary">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- Summary Cards -->
+    <section class="summary-grid" aria-label="Account summary">
+      <article class="card summary-card balance-hero">
+        <div class="summary-top">
+          <span class="label">Total Balance</span>
+          <span id="savings-pill" class="hero-pill">Ready</span>
+        </div>
+        <strong id="total-balance" class="amount tabular">0</strong>
+      </article>
+
+      <article class="card summary-card income">
+        <div class="summary-top">
+          <span id="income-card-label" class="label">Total Income</span>
+          <span class="stat-icon income-icon" aria-hidden="true">↗</span>
+        </div>
+        <strong id="total-income" class="amount tabular">0</strong>
+      </article>
+
+      <article class="card summary-card expense">
+        <div class="summary-top">
+          <span class="label">Total Expenses</span>
+          <span class="stat-icon expense-icon" aria-hidden="true">↘</span>
+        </div>
+        <strong id="total-expense" class="amount tabular">0</strong>
+      </article>
+    </section>
+
+    <!-- Main Two-Column Content -->
+    <main class="main-grid">
+      <!-- Left Column: Add Form + Category Breakdown -->
+      <div class="left-column">
+        <section class="card">
+          <h2>New Transaction</h2>
+          <form id="transaction-form" class="tx-form">
+            <div class="type-toggle" role="group" aria-label="Transaction type">
+              <button type="button" class="type-btn active" data-type="expense">Expense</button>
+              <button type="button" id="income-toggle-btn" class="type-btn" data-type="income">Income</button>
+            </div>
+
+            <div class="field">
+              <label id="amount-label" for="amount">Amount</label>
+              <input
+                id="amount"
+                name="amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="0.00"
+                class="amount-input"
+                required
+              />
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="category">Category</label>
+                <select id="category" name="category_id" required></select>
+              </div>
+              <div class="field">
+                <label for="date">Date</label>
+                <input id="date" name="date" type="date" required />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="description">Note (optional)</label>
+              <input
+                id="description"
+                name="description"
+                type="text"
+                maxlength="120"
+                placeholder="e.g. Lunch, Hostel fees, Allowance"
+              />
+            </div>
+
+            <p id="form-error" class="form-error" hidden></p>
+
+            <button type="submit" class="btn-primary">Add Transaction</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="section-head">
+            <h2>Category Breakdown</h2>
+            <span id="breakdown-subtitle" class="muted-small">All activity</span>
+          </div>
+
+          <div id="donut-wrap" class="donut-wrap" hidden>
+            <svg id="donut-svg" viewBox="0 0 120 120" class="donut-svg" aria-hidden="true"></svg>
+            <div class="donut-center">
+              <span class="donut-caption">Expenses</span>
+              <strong id="donut-total" class="donut-total tabular">0</strong>
+            </div>
+          </div>
+
+          <div id="category-breakdown" class="breakdown-list">
+            <p class="empty-state">No transactions yet.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Filters + Transactions List -->
+      <section class="card transactions-card">
+        <div class="list-header">
+          <div>
+            <h2>Transactions</h2>
+            <span id="tx-count" class="muted-small">0 items</span>
+          </div>
+          <div class="filters">
+            <input
+              id="filter-search"
+              type="search"
+              placeholder="Search notes..."
+              aria-label="Search transactions"
+            />
+            <select id="filter-type" aria-label="Filter by type">
+              <option value="">All Types</option>
+              <option value="expense">Expenses</option>
+              <option id="filter-income-option" value="income">Income</option>
+            </select>
+            <select id="filter-category" aria-label="Filter by category">
+              <option value="">All Categories</option>
+            </select>
+          </div>
+        </div>
+
+        <ul id="transaction-list" class="tx-list">
+          <li class="empty-state">No transactions yet. Add your first one on the left!</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
