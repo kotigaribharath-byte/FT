@@ -266,8 +266,11 @@ export async function loginUser({ username, password }) {
     [cleanUsername]
   );
 
-  if (!user || !verifyPassword(password, user.password_hash)) {
-    throw new Error('Invalid username or password');
+  if (!user) {
+    throw new Error('User does not exist. Please check your username or register.');
+  }
+  if (!verifyPassword(password, user.password_hash)) {
+    throw new Error('Incorrect password. Please try again.');
   }
 
   const token = await createSession(db, user.id);
