@@ -552,6 +552,30 @@ body {
   font-weight: 700;
 }
 
+.donut-legend {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: -6px 0 16px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
 .breakdown-list {
   display: flex;
   flex-direction: column;
@@ -567,8 +591,16 @@ body {
 .breakdown-row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 8px;
   font-size: 0.86rem;
   font-weight: 600;
+}
+
+.breakdown-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .bar-track {

@@ -54,7 +54,9 @@ const transactionListEl = document.getElementById('transaction-list');
 
 const donutWrapEl = document.getElementById('donut-wrap');
 const donutSvgEl = document.getElementById('donut-svg');
+const donutCaptionEl = document.getElementById('donut-caption');
 const donutTotalEl = document.getElementById('donut-total');
+const donutLegendEl = document.getElementById('donut-legend');
 const breakdownEl = document.getElementById('category-breakdown');
 const toastEl = document.getElementById('toast');
 
@@ -181,25 +183,37 @@ function renderFilterCategories() {
   filterCategoryEl.value = current;
 }
 
-function renderDonutChart(expenseItems, totalExpenseCents) {
+function renderDonutChart(summary) {
   donutSvgEl.replaceChildren();
+  donutLegendEl.replaceChildren();
 
-  if (expenseItems.length === 0 || totalExpenseCents <= 0) {
+  const items = summary.by_category;
+  const totalFlowCents = summary.income_cents + summary.expense_cents;
+
+  if (items.length === 0 || totalFlowCents <= 0) {
     donutWrapEl.hidden = true;
+    donutLegendEl.hidden = true;
     return;
   }
 
   donutWrapEl.hidden = false;
-  donutTotalEl.textContent = formatMoney(totalExpenseCents);
+  donutLegendEl.hidden = false;
+  donutCaptionEl.textContent = 'Balance';
+  donutTotalEl.textContent = formatMoney(summary.balance_cents);
+  donutTotalEl.style.color =
+    summary.balance_cents >= 0 ? 'var(--income)' : 'var(--expense)';
 
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
   const svgNS = 'http://www.w3.org/2000/svg';
+  const incomeLabel = getIncomeLabel();
   let offset = 0;
 
-  for (const item of expenseItems) {
-    const fraction = item.total_cents / totalExpenseCents;
+  for (const item of items) {
+    const fraction = item.total_cents / totalFlowCents;
     const segmentLength = fraction * circumference;
+    const pct = Math.round(fraction * 100);
+    const typeText = item.type === 'income' ? incomeLabel : 'Expense';
 
     const circle = document.createElementNS(svgNS, 'circle');
     circle.setAttribute('cx', '60');
@@ -211,8 +225,32 @@ function renderDonutChart(expenseItems, totalExpenseCents) {
     circle.setAttribute('stroke-dasharray', `${segmentLength} ${circumference - segmentLength}`);
     circle.setAttribute('stroke-dashoffset', String(-offset));
 
+    const title = document.createElementNS(svgNS, 'title');
+    title.textContent = `${item.name} (${typeText}): ${formatMoney(item.total_cents)} (${pct}%)`;
+    circle.appendChild(title);
+
     offset += segmentLength;
     donutSvgEl.appendChild(circle);
+  }
+
+  const legendEntries = [
+    { label: incomeLabel, cents: summary.income_cents, color: 'var(--income)' },
+    { label: 'Expenses', cents: summary.expense_cents, color: 'var(--expense)' },
+  ];
+
+  for (const entry of legendEntries) {
+    const itemEl = document.createElement('span');
+    itemEl.className = 'legend-item tabular';
+
+    const dot = document.createElement('span');
+    dot.className = 'legend-dot';
+    dot.style.backgroundColor = entry.color;
+
+    const text = document.createElement('span');
+    text.textContent = `${entry.label}: ${formatMoney(entry.cents)}`;
+
+    itemEl.append(dot, text);
+    donutLegendEl.appendChild(itemEl);
   }
 }
 
@@ -233,8 +271,7 @@ function renderSummary(summary) {
     savingsPillEl.textContent = 'Ready';
   }
 
-  const expenseItems = summary.by_category.filter((c) => c.type === 'expense');
-  renderDonutChart(expenseItems, summary.expense_cents);
+  renderDonutChart(summary);
 
   breakdownEl.replaceChildren();
 
@@ -258,7 +295,15 @@ function renderSummary(summary) {
     row.className = 'breakdown-row';
 
     const nameSpan = document.createElement('span');
-    nameSpan.textContent = `${item.name} (${typeText})`;
+    nameSpan.className = 'breakdown-name';
+
+    const dot = document.createElement('span');
+    dot.className = 'legend-dot';
+    dot.style.backgroundColor = item.color;
+
+    const nameText = document.createElement('span');
+    nameText.textContent = `${item.name} (${typeText})`;
+    nameSpan.append(dot, nameText);
 
     const valueSpan = document.createElement('span');
     valueSpan.className = 'tabular';
