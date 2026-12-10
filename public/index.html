@@ -15,9 +15,13 @@
       <div class="auth-header">
         <div class="brand-row">
           <div class="brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
-              <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="10" y="14" width="44" height="36" rx="10" fill="#1e293b" />
+              <rect x="14" y="10" width="36" height="12" rx="4" fill="#38bdf8" />
+              <rect x="14" y="16" width="36" height="12" rx="4" fill="#10b981" />
+              <rect x="14" y="22" width="36" height="12" rx="4" fill="#f59e0b" />
+              <rect x="10" y="26" width="44" height="24" rx="9" fill="#0f172a" />
+              <path d="M24 26c2 4 14 4 16 0" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" />
             </svg>
           </div>
           <div>
@@ -119,146 +123,234 @@
     </div>
   </section>
 
-  <!-- Main Tracker Screen -->
-  <div id="app-screen" class="container" hidden>
-    <header class="header">
-      <div class="brand-row">
-        <div class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
-            <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
-          </svg>
+  <!-- Main Apple-Style App Shell -->
+  <div id="app-screen" class="app-shell" hidden>
+    <!-- Sticky Frosted-Glass Top Navigation -->
+    <header class="apple-nav">
+      <div class="nav-inner">
+        <div class="nav-brand">
+          <div class="nav-wallet-mini" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="8" y="14" width="48" height="36" rx="10" fill="#1e293b" />
+              <rect x="13" y="10" width="38" height="12" rx="4" fill="#38bdf8" />
+              <rect x="13" y="16" width="38" height="12" rx="4" fill="#10b981" />
+              <rect x="13" y="22" width="38" height="12" rx="4" fill="#f59e0b" />
+              <rect x="8" y="26" width="48" height="24" rx="9" fill="#0f172a" />
+            </svg>
+          </div>
+          <span class="nav-title">Finance Tracker</span>
         </div>
-        <div>
-          <h1>Finance Tracker</h1>
-          <p class="subtitle">
-            Welcome back, <strong id="user-name">User</strong>
-            <span id="user-badge" class="badge">Guest</span>
-          </p>
-        </div>
-      </div>
 
-      <div class="header-controls">
-        <select id="profile-country" aria-label="Change country"></select>
-        <select id="profile-role" aria-label="Change role">
-          <option value="student">🎓 Student</option>
-          <option value="employee">💼 Employee</option>
-        </select>
-        <button id="theme-toggle" type="button" class="btn-icon" aria-label="Toggle dark mode" title="Toggle theme">
-          🌙
-        </button>
-        <button id="logout-btn" type="button" class="btn-secondary">Sign Out</button>
+        <nav class="nav-links" aria-label="Main navigation">
+          <button type="button" class="nav-link active" data-page="dashboard">Dashboard</button>
+          <button type="button" class="nav-link" data-page="transactions">Transactions</button>
+          <button type="button" class="nav-link" data-page="analytics">Analytics</button>
+          <button type="button" class="nav-link" data-page="settings">Settings</button>
+        </nav>
+
+        <div class="header-controls">
+          <select id="profile-country" aria-label="Change country"></select>
+          <select id="profile-role" aria-label="Change role">
+            <option value="student">🎓 Student</option>
+            <option value="employee">💼 Employee</option>
+          </select>
+          <button id="theme-toggle" type="button" class="btn-icon" aria-label="Toggle dark mode" title="Toggle theme">
+            🌙
+          </button>
+          <button id="logout-btn" type="button" class="btn-secondary">Sign Out</button>
+        </div>
       </div>
     </header>
 
-    <!-- Summary Cards -->
-    <section class="summary-grid" aria-label="Account summary">
-      <article class="card summary-card balance-hero">
-        <div class="summary-top">
-          <span class="label">Total Balance</span>
-          <span id="savings-pill" class="hero-pill">Ready</span>
-        </div>
-        <strong id="total-balance" class="amount tabular">0</strong>
-      </article>
+    <!-- PAGE 1: DASHBOARD (with Scroll-Zooming Apple Wallet Background) -->
+    <main id="page-dashboard" class="page active-page">
+      <!-- Dynamic Scroll-Linked Apple Wallet Background -->
+      <div id="wallet-backdrop" class="wallet-backdrop" aria-hidden="true">
+        <svg id="wallet-svg" class="wallet-svg" viewBox="0 0 360 320" fill="none">
+          <defs>
+            <linearGradient id="walletBodyGrad" x1="40" y1="100" x2="320" y2="290" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#1e293b" />
+              <stop offset="100%" stop-color="#090d16" />
+            </linearGradient>
+            <linearGradient id="walletPocketGrad" x1="40" y1="145" x2="320" y2="290" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#334155" />
+              <stop offset="45%" stop-color="#1e293b" />
+              <stop offset="100%" stop-color="#0f172a" />
+            </linearGradient>
+          </defs>
 
-      <article class="card summary-card income">
-        <div class="summary-top">
-          <span id="income-card-label" class="label">Total Income</span>
-          <span class="stat-icon income-icon" aria-hidden="true">↗</span>
-        </div>
-        <strong id="total-income" class="amount tabular">0</strong>
-      </article>
+          <!-- Outer Wallet Shell -->
+          <rect x="44" y="96" width="272" height="190" rx="38" fill="url(#walletBodyGrad)" />
 
-      <article class="card summary-card expense">
-        <div class="summary-top">
-          <span class="label">Total Expenses</span>
-          <span class="stat-icon expense-icon" aria-hidden="true">↘</span>
-        </div>
-        <strong id="total-expense" class="amount tabular">0</strong>
-      </article>
-    </section>
+          <!-- Stacked Apple-Wallet-Style Cards -->
+          <g id="wallet-card-1">
+            <rect x="62" y="54" width="236" height="90" rx="22" fill="#38bdf8" />
+          </g>
+          <g id="wallet-card-2">
+            <rect x="62" y="74" width="236" height="90" rx="22" fill="#10b981" />
+          </g>
+          <g id="wallet-card-3">
+            <rect x="62" y="94" width="236" height="90" rx="22" fill="#f59e0b" />
+          </g>
+          <g id="wallet-card-4">
+            <rect x="62" y="114" width="236" height="90" rx="22" fill="#f43f5e" />
+          </g>
 
-    <!-- Main Two-Column Content -->
-    <main class="main-grid">
-      <!-- Left Column: Add Form + Category Breakdown -->
-      <div class="left-column">
-        <section class="card">
-          <h2>New Transaction</h2>
-          <form id="transaction-form" class="tx-form">
-            <div class="type-toggle" role="group" aria-label="Transaction type">
-              <button type="button" class="type-btn active" data-type="expense">Expense</button>
-              <button type="button" id="income-toggle-btn" class="type-btn" data-type="income">Income</button>
-            </div>
-
-            <div class="field">
-              <label id="amount-label" for="amount">Amount</label>
-              <input
-                id="amount"
-                name="amount"
-                type="number"
-                step="0.01"
-                min="0.01"
-                placeholder="0.00"
-                class="amount-input"
-                required
-              />
-            </div>
-
-            <div class="field-row">
-              <div class="field">
-                <label for="category">Category</label>
-                <select id="category" name="category_id" required></select>
-              </div>
-              <div class="field">
-                <label for="date">Date</label>
-                <input id="date" name="date" type="date" required />
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="description">Note (optional)</label>
-              <input
-                id="description"
-                name="description"
-                type="text"
-                maxlength="120"
-                placeholder="e.g. Lunch, Hostel fees, Allowance"
-              />
-            </div>
-
-            <p id="form-error" class="form-error" hidden></p>
-
-            <button type="submit" class="btn-primary">Add Transaction</button>
-          </form>
-        </section>
-
-        <section class="card">
-          <div class="section-head">
-            <h2>Category Breakdown</h2>
-            <span id="breakdown-subtitle" class="muted-small">All activity</span>
-          </div>
-
-          <div id="donut-wrap" class="donut-wrap" hidden>
-            <svg id="donut-svg" viewBox="0 0 120 120" class="donut-svg" aria-hidden="true"></svg>
-            <div class="donut-center">
-              <span id="donut-caption" class="donut-caption">Balance</span>
-              <strong id="donut-total" class="donut-total tabular">0</strong>
-            </div>
-          </div>
-
-          <div id="donut-legend" class="donut-legend" hidden></div>
-
-          <div id="category-breakdown" class="breakdown-list">
-            <p class="empty-state">No transactions yet.</p>
-          </div>
-        </section>
+          <!-- Front Wallet Pocket with Signature Notch -->
+          <path
+            d="M44 152C44 142 52 134 62 134H132C142 134 146 156 180 156C214 156 218 134 228 134H298C308 134 316 142 316 152V248C316 269 299 286 278 286H82C61 286 44 269 44 248V152Z"
+            fill="url(#walletPocketGrad)"
+          />
+          <path
+            d="M44 152C44 142 52 134 62 134H132C142 134 146 156 180 156C214 156 218 134 228 134H298C308 134 316 142 316 152"
+            stroke="rgba(255,255,255,0.22)"
+            stroke-width="2"
+          />
+        </svg>
       </div>
 
-      <!-- Right Column: Filters + Transactions List -->
-      <section class="card transactions-card">
+      <div class="dashboard-content">
+        <!-- Apple-Style Hero Section -->
+        <section class="hero-section reveal-on-scroll is-visible">
+          <div class="hero-eyebrow">
+            <span>Personal Wallet</span>
+            <span class="dot-sep">·</span>
+            <strong id="user-name">User</strong>
+            <span id="user-badge" class="badge">Guest</span>
+          </div>
+
+          <h1 class="hero-title">Your Balance.</h1>
+          <div id="total-balance" class="hero-balance tabular">0</div>
+
+          <div class="hero-meta">
+            <span id="savings-pill" class="hero-pill">Ready</span>
+            <span id="hero-role-pill" class="hero-subpill">Student Mode</span>
+          </div>
+
+          <div class="hero-actions">
+            <button id="hero-add-btn" type="button" class="btn-apple-primary">+ Add Entry</button>
+            <button id="hero-explore-btn" type="button" class="btn-apple-ghost">Explore Breakdown ↓</button>
+          </div>
+        </section>
+
+        <!-- Bento Grid Section (Floats over the zooming Wallet background) -->
+        <section id="dashboard-bento" class="bento-grid">
+          <!-- Bento 1: Pocket Money / Income -->
+          <article class="glass-card bento-stat income reveal-on-scroll">
+            <div class="summary-top">
+              <span id="income-card-label" class="label">Total Income</span>
+              <span class="stat-icon income-icon" aria-hidden="true">↗</span>
+            </div>
+            <strong id="total-income" class="bento-amount tabular">0</strong>
+            <p id="income-insight" class="bento-hint">Tap + Add Entry to log your first amount</p>
+          </article>
+
+          <!-- Bento 2: Total Expenses -->
+          <article class="glass-card bento-stat expense reveal-on-scroll">
+            <div class="summary-top">
+              <span class="label">Total Expenses</span>
+              <span class="stat-icon expense-icon" aria-hidden="true">↘</span>
+            </div>
+            <strong id="total-expense" class="bento-amount tabular">0</strong>
+            <p id="expense-insight" class="bento-hint">Your spending insights appear here</p>
+          </article>
+
+          <!-- Bento 3: Donut Graph & Breakdown -->
+          <article class="glass-card bento-chart reveal-on-scroll">
+            <div class="section-head">
+              <h2>Money Flow</h2>
+              <span id="breakdown-subtitle" class="muted-small">All categories</span>
+            </div>
+
+            <div id="donut-wrap" class="donut-wrap" hidden>
+              <svg id="donut-svg" viewBox="0 0 120 120" class="donut-svg" aria-hidden="true"></svg>
+              <div class="donut-center">
+                <span id="donut-caption" class="donut-caption">Balance</span>
+                <strong id="donut-total" class="donut-total tabular">0</strong>
+              </div>
+            </div>
+
+            <div id="donut-legend" class="donut-legend" hidden></div>
+
+            <div id="category-breakdown" class="breakdown-list">
+              <p class="empty-state">No transactions yet.</p>
+            </div>
+          </article>
+
+          <!-- Bento 4: Quick Add Transaction -->
+          <article id="quick-add-card" class="glass-card bento-form reveal-on-scroll">
+            <h2>Quick Entry</h2>
+            <form id="transaction-form" class="tx-form">
+              <div class="type-toggle" role="group" aria-label="Transaction type">
+                <button type="button" class="type-btn active" data-type="expense">Expense</button>
+                <button type="button" id="income-toggle-btn" class="type-btn" data-type="income">Income</button>
+              </div>
+
+              <div class="field">
+                <label id="amount-label" for="amount">Amount</label>
+                <input
+                  id="amount"
+                  name="amount"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="0.00"
+                  class="amount-input"
+                  required
+                />
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label for="category">Category</label>
+                  <select id="category" name="category_id" required></select>
+                </div>
+                <div class="field">
+                  <label for="date">Date</label>
+                  <input id="date" name="date" type="date" required />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="description">Note (optional)</label>
+                <input
+                  id="description"
+                  name="description"
+                  type="text"
+                  maxlength="120"
+                  placeholder="e.g. Lunch, Hostel fees, Allowance"
+                />
+              </div>
+
+              <p id="form-error" class="form-error" hidden></p>
+
+              <button type="submit" class="btn-primary">Add Transaction</button>
+            </form>
+          </article>
+
+          <!-- Bento 5 (Full Width): Recent Activity Preview -->
+          <article class="glass-card bento-recent reveal-on-scroll">
+            <div class="section-head">
+              <div>
+                <h2>Recent Activity</h2>
+                <span class="muted-small">Latest entries at a glance</span>
+              </div>
+              <button type="button" id="view-all-tx-btn" class="btn-link">View all →</button>
+            </div>
+            <ul id="recent-list" class="tx-list">
+              <li class="empty-state">No transactions yet. Add your first one above!</li>
+            </ul>
+          </article>
+        </section>
+      </div>
+    </main>
+
+    <!-- PAGE 2: TRANSACTIONS (Full Ledger) -->
+    <main id="page-transactions" class="page container" hidden>
+      <section class="glass-card transactions-card">
         <div class="list-header">
           <div>
-            <h2>Transactions</h2>
+            <h2>All Transactions</h2>
             <span id="tx-count" class="muted-small">0 items</span>
           </div>
           <div class="filters">
@@ -280,8 +372,28 @@
         </div>
 
         <ul id="transaction-list" class="tx-list">
-          <li class="empty-state">No transactions yet. Add your first one on the left!</li>
+          <li class="empty-state">No transactions yet.</li>
         </ul>
+      </section>
+    </main>
+
+    <!-- PAGE 3: ANALYTICS (Starter placeholder ready for next design step) -->
+    <main id="page-analytics" class="page container" hidden>
+      <section class="glass-card">
+        <h2>Analytics</h2>
+        <p class="subtitle">
+          We'll design this Analytics page together next—for now your live breakdown &amp; donut graph are on the Dashboard!
+        </p>
+      </section>
+    </main>
+
+    <!-- PAGE 4: SETTINGS (Starter placeholder ready for next design step) -->
+    <main id="page-settings" class="page container" hidden>
+      <section class="glass-card">
+        <h2>Profile &amp; Preferences</h2>
+        <p class="subtitle">
+          Use the top bar anytime to switch your Country/Currency, Student vs. Employee mode, or Light/Dark theme. We'll design a dedicated Settings page next!
+        </p>
       </section>
     </main>
   </div>

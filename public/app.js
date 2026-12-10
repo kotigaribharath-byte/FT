@@ -4,11 +4,19 @@ const state = {
   categories: [],
   transactions: [],
   type: 'expense',
+  page: 'dashboard',
 };
 
-// Screens & Auth elements
+// Screens, Navigation & Auth elements
 const authScreenEl = document.getElementById('auth-screen');
 const appScreenEl = document.getElementById('app-screen');
+const navLinks = document.querySelectorAll('.nav-link');
+const pageSections = {
+  dashboard: document.getElementById('page-dashboard'),
+  transactions: document.getElementById('page-transactions'),
+  analytics: document.getElementById('page-analytics'),
+  settings: document.getElementById('page-settings'),
+};
 const authTabs = document.querySelectorAll('.auth-tab');
 const loginFormEl = document.getElementById('login-form');
 const registerFormEl = document.getElementById('register-form');
@@ -33,6 +41,15 @@ const totalBalanceEl = document.getElementById('total-balance');
 const totalIncomeEl = document.getElementById('total-income');
 const totalExpenseEl = document.getElementById('total-expense');
 const savingsPillEl = document.getElementById('savings-pill');
+const heroRolePillEl = document.getElementById('hero-role-pill');
+const heroAddBtnEl = document.getElementById('hero-add-btn');
+const heroExploreBtnEl = document.getElementById('hero-explore-btn');
+const dashboardBentoEl = document.getElementById('dashboard-bento');
+const quickAddCardEl = document.getElementById('quick-add-card');
+const incomeInsightEl = document.getElementById('income-insight');
+const expenseInsightEl = document.getElementById('expense-insight');
+const recentListEl = document.getElementById('recent-list');
+const viewAllTxBtnEl = document.getElementById('view-all-tx-btn');
 const incomeCardLabelEl = document.getElementById('income-card-label');
 const incomeToggleBtnEl = document.getElementById('income-toggle-btn');
 const filterIncomeOptionEl = document.getElementById('filter-income-option');
@@ -75,6 +92,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   themeToggleEl.textContent = theme === 'dark' ? '☀️' : '🌙';
   localStorage.setItem('ft_theme', theme);
+  scheduleWalletUpdate();
 }
 
 function getIncomeLabel() {
@@ -143,6 +161,8 @@ function applyUserProfileToUI() {
   incomeCardLabelEl.textContent = `Total ${incomeLabel}`;
   incomeToggleBtnEl.textContent = incomeLabel;
   filterIncomeOptionEl.textContent = incomeLabel;
+  heroRolePillEl.textContent =
+    state.user.role === 'student' ? '🎓 Student · Pocket Money' : '💼 Employee · Income';
 
   amountLabelEl.textContent = `Amount (${country.symbol})`;
   amountInput.step = country.decimals === 0 ? '1' : '0.01';
@@ -273,6 +293,17 @@ function renderSummary(summary) {
 
   renderDonutChart(summary);
 
+  const topIncome = summary.by_category.find((c) => c.type === 'income');
+  const topExpense = summary.by_category.find((c) => c.type === 'expense');
+
+  incomeInsightEl.textContent = topIncome
+    ? `Top source: ${topIncome.name} (${formatMoney(topIncome.total_cents)})`
+    : `No ${incomeLabel.toLowerCase()} logged yet`;
+
+  expenseInsightEl.textContent = topExpense
+    ? `Top spend: ${topExpense.name} (${formatMoney(topExpense.total_cents)})`
+    : 'No expenses logged yet';
+
   breakdownEl.replaceChildren();
 
   if (summary.by_category.length === 0) {
@@ -324,6 +355,67 @@ function renderSummary(summary) {
   }
 }
 
+function createTransactionRow(tx) {
+  const li = document.createElement('li');
+  li.className = 'tx-item';
+
+  const info = document.createElement('div');
+  info.className = 'tx-info';
+
+  const badge = document.createElement('span');
+  badge.className = 'category-badge';
+  badge.style.backgroundColor = tx.category_color;
+  badge.textContent = tx.category_name.charAt(0).toUpperCase();
+
+  const textWrap = document.createElement('div');
+
+  const title = document.createElement('div');
+  title.className = 'tx-title';
+  title.textContent = tx.description || tx.category_name;
+
+  const meta = document.createElement('div');
+  meta.className = 'tx-meta';
+  meta.textContent = `${tx.category_name} · ${formatDate(tx.date)}`;
+
+  textWrap.append(title, meta);
+  info.append(badge, textWrap);
+
+  const actions = document.createElement('div');
+  actions.className = 'tx-actions';
+
+  const amount = document.createElement('span');
+  amount.className = `tx-amount tabular ${tx.type}`;
+  const sign = tx.type === 'income' ? '+' : '-';
+  amount.textContent = `${sign}${formatMoney(tx.amount_cents)}`;
+
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button';
+  delBtn.className = 'btn-delete';
+  delBtn.textContent = 'Delete';
+  delBtn.addEventListener('click', () => handleDelete(tx.id));
+
+  actions.append(amount, delBtn);
+  li.append(info, actions);
+  return li;
+}
+
+function renderRecentTransactions(transactions) {
+  recentListEl.replaceChildren();
+  const recent = transactions.slice(0, 5);
+
+  if (recent.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'empty-state';
+    empty.textContent = 'No transactions yet. Add your first one above!';
+    recentListEl.appendChild(empty);
+    return;
+  }
+
+  for (const tx of recent) {
+    recentListEl.appendChild(createTransactionRow(tx));
+  }
+}
+
 function renderFilteredTransactions() {
   const query = filterSearchEl.value.trim().toLowerCase();
   const visible = query
@@ -340,55 +432,16 @@ function renderFilteredTransactions() {
   if (visible.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'empty-state';
-    empty.textContent = state.transactions.length === 0
-      ? 'No transactions yet. Add your first one on the left!'
-      : 'No transactions match your search.';
+    empty.textContent =
+      state.transactions.length === 0
+        ? 'No transactions yet. Add one from the Dashboard!'
+        : 'No transactions match your search.';
     transactionListEl.appendChild(empty);
     return;
   }
 
   for (const tx of visible) {
-    const li = document.createElement('li');
-    li.className = 'tx-item';
-
-    const info = document.createElement('div');
-    info.className = 'tx-info';
-
-    const badge = document.createElement('span');
-    badge.className = 'category-badge';
-    badge.style.backgroundColor = tx.category_color;
-    badge.textContent = tx.category_name.charAt(0).toUpperCase();
-
-    const textWrap = document.createElement('div');
-
-    const title = document.createElement('div');
-    title.className = 'tx-title';
-    title.textContent = tx.description || tx.category_name;
-
-    const meta = document.createElement('div');
-    meta.className = 'tx-meta';
-    meta.textContent = `${tx.category_name} · ${formatDate(tx.date)}`;
-
-    textWrap.append(title, meta);
-    info.append(badge, textWrap);
-
-    const actions = document.createElement('div');
-    actions.className = 'tx-actions';
-
-    const amount = document.createElement('span');
-    amount.className = `tx-amount tabular ${tx.type}`;
-    const sign = tx.type === 'income' ? '+' : '-';
-    amount.textContent = `${sign}${formatMoney(tx.amount_cents)}`;
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'btn-delete';
-    delBtn.textContent = 'Delete';
-    delBtn.addEventListener('click', () => handleDelete(tx.id));
-
-    actions.append(amount, delBtn);
-    li.append(info, actions);
-    transactionListEl.appendChild(li);
+    transactionListEl.appendChild(createTransactionRow(tx));
   }
 }
 
@@ -405,6 +458,7 @@ async function refreshData() {
 
   state.transactions = transactions;
   renderSummary(summary);
+  renderRecentTransactions(transactions);
   renderFilteredTransactions();
 }
 
@@ -444,7 +498,9 @@ async function enterApp(user) {
   renderFormCategories();
   renderFilterCategories();
   renderSummary(summary);
+  renderRecentTransactions(transactions);
   renderFilteredTransactions();
+  switchPage('dashboard');
 }
 
 function showAuthScreen() {
@@ -670,6 +726,84 @@ async function handleDelete(id) {
 filterTypeEl.addEventListener('change', refreshData);
 filterCategoryEl.addEventListener('change', refreshData);
 filterSearchEl.addEventListener('input', renderFilteredTransactions);
+
+// --- Page Navigation & Scroll-Linked Apple Wallet Animation ---
+
+function switchPage(pageName) {
+  state.page = pageName;
+  for (const link of navLinks) {
+    link.classList.toggle('active', link.dataset.page === pageName);
+  }
+  for (const [key, section] of Object.entries(pageSections)) {
+    if (section) {
+      section.hidden = key !== pageName;
+    }
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  scheduleWalletUpdate();
+}
+
+for (const link of navLinks) {
+  link.addEventListener('click', () => switchPage(link.dataset.page));
+}
+
+viewAllTxBtnEl.addEventListener('click', () => switchPage('transactions'));
+
+heroAddBtnEl.addEventListener('click', () => {
+  quickAddCardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => amountInput.focus(), 350);
+});
+
+heroExploreBtnEl.addEventListener('click', () => {
+  dashboardBentoEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+let walletRafId = null;
+
+function updateWalletOnScroll() {
+  walletRafId = null;
+  if (state.page !== 'dashboard') return;
+
+  const maxScroll = Math.max(
+    document.documentElement.scrollHeight - window.innerHeight,
+    360
+  );
+  const progress = Math.min(Math.max(window.scrollY / maxScroll, 0), 1);
+  const scale = 1 + progress * 1.75;
+  const fanPx = progress * 28;
+  const isDark = document.documentElement.dataset.theme === 'dark';
+  const baseOpacity = isDark ? 0.24 : 0.16;
+  const opacity = Math.min(baseOpacity + progress * 0.12, 0.38);
+
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--wallet-scale', scale.toFixed(3));
+  rootStyle.setProperty('--wallet-fan', `${fanPx.toFixed(1)}px`);
+  rootStyle.setProperty('--wallet-opacity', opacity.toFixed(3));
+}
+
+function scheduleWalletUpdate() {
+  if (walletRafId !== null) return;
+  walletRafId = requestAnimationFrame(updateWalletOnScroll);
+}
+
+window.addEventListener('scroll', scheduleWalletUpdate, { passive: true });
+window.addEventListener('resize', scheduleWalletUpdate, { passive: true });
+
+// Reveal Bento cards smoothly as they scroll into view
+const revealObserver = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+      }
+    }
+  },
+  { threshold: 0.12 }
+);
+
+for (const el of document.querySelectorAll('.reveal-on-scroll')) {
+  revealObserver.observe(el);
+}
 
 // --- Initial Load ---
 
