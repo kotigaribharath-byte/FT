@@ -6,6 +6,9 @@ import { COUNTRIES, getCountryByCode } from './countries.js';
 import {
   registerUser,
   loginUser,
+  requestOtp,
+  verifyOtp,
+  normalizePhone,
   createGuestUser,
   getUserBySessionToken,
   deleteSession,
@@ -140,13 +143,18 @@ async function handleAuthRoutes(req, res, pathname, sessionToken, currentUser) {
       return true;
     }
 
-    const { name = '', username = '', password = '', country_code, role } = body;
+    const { name = '', username = '', phone = '', password = '', country_code, role } = body;
     if (name.trim().length < 2) {
       sendJson(res, 400, { error: 'Name must be at least 2 characters' });
       return true;
     }
     if (username.trim().length < 3) {
       sendJson(res, 400, { error: 'Username must be at least 3 characters' });
+      return true;
+    }
+    const cleanPhone = normalizePhone(phone);
+    if (cleanPhone && !/^\+?\d{7,15}$/.test(cleanPhone)) {
+      sendJson(res, 400, { error: 'Enter a valid mobile number (7–15 digits)' });
       return true;
     }
     if (typeof password !== 'string' || password.length < 4) {
@@ -163,6 +171,7 @@ async function handleAuthRoutes(req, res, pathname, sessionToken, currentUser) {
       const { user, token } = await registerUser({
         name,
         username,
+        phone: cleanPhone,
         password,
         countryCode: country_code,
         role,
@@ -183,9 +192,63 @@ async function handleAuthRoutes(req, res, pathname, sessionToken, currentUser) {
       return true;
     }
 
-    const { username = '', password = '' } = body;
+    const identifier = body.identifier ?? body.username ?? '';
+    const password = body.password ?? '';
     try {
-      const { user, token } = await loginUser({ username, password });
+      const { user, token } = await loginUser({ identifier, password });
+      sendJson(res, 200, { user }, { 'Set-Cookie': sessionCookieHeader(req, token) });
+    } catch (err) {
+      sendJson(res, 401, { error: err.message });
+    }
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/otp/send') {
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch {
+      sendJson(res, 400, { error: 'Invalid JSON body' });
+      return true;
+    }
+
+    const identifier = (body.identifier || '').trim();
+    if (!identifier) {
+      sendJson(res, 400, { error: 'Enter your username or mobile number first' });
+      return true;
+    }
+
+    try {
+      const result = await requestOtp(identifier);
+      sendJson(res, 200, {
+        message: 'OTP generated (demo mode — no SMS gateway configured)',
+        demo_otp: result.code,
+        target: result.target,
+      });
+    } catch (err) {
+      sendJson(res, 404, { error: err.message });
+    }
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/otp/verify') {
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch {
+      sendJson(res, 400, { error: 'Invalid JSON body' });
+      return true;
+    }
+
+    const identifier = (body.identifier || '').trim();
+    const otp = (body.otp || '').trim();
+    if (!identifier || !otp) {
+      sendJson(res, 400, { error: 'Enter both your username/mobile and the 6-digit OTP' });
+      return true;
+    }
+
+    try {
+      const { user, token } = await verifyOtp({ identifier, otp });
       sendJson(res, 200, { user }, { 'Set-Cookie': sessionCookieHeader(req, token) });
     } catch (err) {
       sendJson(res, 401, { error: err.message });

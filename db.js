@@ -26,6 +26,7 @@ async function createSqliteAdapter() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       username TEXT UNIQUE,
+      phone TEXT,
       password_hash TEXT,
       country_code TEXT NOT NULL DEFAULT 'IN',
       role TEXT NOT NULL DEFAULT 'student' CHECK(role IN ('student', 'employee')),
@@ -37,6 +38,15 @@ async function createSqliteAdapter() {
       token TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS otp_codes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      code TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
@@ -62,7 +72,13 @@ async function createSqliteAdapter() {
     );
   `);
 
-  // Safe v1 migrations for existing local finance.db files
+  // Safe migrations for existing local finance.db files
+  const userCols = sqlite.prepare('PRAGMA table_info(users)').all();
+  if (!userCols.some((c) => c.name === 'phone')) {
+    sqlite.exec('ALTER TABLE users ADD COLUMN phone TEXT');
+  }
+  sqlite.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL');
+
   const catCols = sqlite.prepare('PRAGMA table_info(categories)').all();
   if (!catCols.some((c) => c.name === 'audience')) {
     sqlite.exec(
@@ -118,6 +134,7 @@ async function createPostgresAdapter() {
           id SERIAL PRIMARY KEY,
           name TEXT NOT NULL,
           username TEXT UNIQUE,
+          phone TEXT,
           password_hash TEXT,
           country_code TEXT NOT NULL DEFAULT 'IN',
           role TEXT NOT NULL DEFAULT 'student' CHECK(role IN ('student', 'employee')),
@@ -125,10 +142,21 @@ async function createPostgresAdapter() {
           created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::TEXT)
         );
 
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT;
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL;
+
         CREATE TABLE IF NOT EXISTS sessions (
           token TEXT PRIMARY KEY,
           user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
           created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::TEXT)
+        );
+
+        CREATE TABLE IF NOT EXISTS otp_codes (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          code TEXT NOT NULL,
+          expires_at BIGINT NOT NULL,
+          used INTEGER NOT NULL DEFAULT 0
         );
 
         CREATE TABLE IF NOT EXISTS categories (
@@ -206,24 +234,28 @@ async function getDb() {
         : await createSqliteAdapter();
 
       let rows = [];
+      let needsSchema = false;
       try {
-        rows = await instance.all(
-          'SELECT id, name, type, color, audience FROM categories ORDER BY id'
-        );
+        const [catRows] = await Promise.all([
+          instance.all('SELECT id, name, type, color, audience FROM categories ORDER BY id'),
+          instance.get('SELECT phone FROM users LIMIT 1'),
+          instance.get('SELECT id FROM otp_codes LIMIT 1'),
+        ]);
+        rows = catRows;
       } catch {
-        if (instance.ensureSchema) {
-          await instance.ensureSchema();
-        }
+        needsSchema = true;
       }
 
-      if (rows.length < DEFAULT_CATEGORIES.length) {
+      if (needsSchema || rows.length < DEFAULT_CATEGORIES.length) {
         if (instance.ensureSchema) {
           await instance.ensureSchema();
         }
-        await seedDefaultCategories(instance);
-        rows = await instance.all(
-          'SELECT id, name, type, color, audience FROM categories ORDER BY id'
-        );
+        if (rows.length < DEFAULT_CATEGORIES.length) {
+          await seedDefaultCategories(instance);
+          rows = await instance.all(
+            'SELECT id, name, type, color, audience FROM categories ORDER BY id'
+          );
+        }
       }
 
       cachedCategories = rows.map((row) => ({ ...row, id: Number(row.id) }));
@@ -263,6 +295,7 @@ function formatUserRow(row) {
     id: Number(row.id),
     name: row.name,
     username: row.username,
+    phone: row.phone || null,
     country_code: row.country_code,
     country: getCountryByCode(row.country_code),
     role: row.role,
@@ -270,47 +303,117 @@ function formatUserRow(row) {
   };
 }
 
+export function normalizePhone(raw) {
+  if (!raw) return '';
+  return raw.trim().replace(/[\s()-]/g, '');
+}
+
+async function findUserByIdentifier(db, identifier) {
+  const clean = identifier.trim();
+  const cleanUser = clean.toLowerCase();
+  const cleanPhone = normalizePhone(clean);
+  return db.get(
+    'SELECT id, name, username, phone, password_hash, country_code, role, is_guest FROM users WHERE is_guest = 0 AND (LOWER(username) = ? OR phone = ?)',
+    [cleanUser, cleanPhone || '__no_phone__']
+  );
+}
+
 // --- Auth & User Functions ---
 
-export async function registerUser({ name, username, password, countryCode, role }) {
+export async function registerUser({ name, username, phone = '', password, countryCode, role }) {
   const db = await getDb();
   const cleanName = name.trim();
   const cleanUsername = username.trim().toLowerCase();
+  const cleanPhone = normalizePhone(phone) || null;
 
   const existing = await db.get('SELECT id FROM users WHERE username = ?', [cleanUsername]);
   if (existing) {
     throw new Error('Username is already taken');
   }
+  if (cleanPhone) {
+    const existingPhone = await db.get('SELECT id FROM users WHERE phone = ?', [cleanPhone]);
+    if (existingPhone) {
+      throw new Error('Mobile number is already registered');
+    }
+  }
 
   const passwordHash = hashPassword(password);
   const user = await db.get(
     `
-    INSERT INTO users (name, username, password_hash, country_code, role, is_guest)
-    VALUES (?, ?, ?, ?, ?, 0)
-    RETURNING id, name, username, country_code, role, is_guest
+    INSERT INTO users (name, username, phone, password_hash, country_code, role, is_guest)
+    VALUES (?, ?, ?, ?, ?, ?, 0)
+    RETURNING id, name, username, phone, country_code, role, is_guest
   `,
-    [cleanName, cleanUsername, passwordHash, countryCode, role]
+    [cleanName, cleanUsername, cleanPhone, passwordHash, countryCode, role]
   );
 
   const token = await createSession(db, user.id);
   return { user: formatUserRow(user), token };
 }
 
-export async function loginUser({ username, password }) {
+export async function loginUser({ identifier, password }) {
   const db = await getDb();
-  const cleanUsername = username.trim().toLowerCase();
-  const user = await db.get(
-    'SELECT id, name, username, password_hash, country_code, role, is_guest FROM users WHERE username = ? AND is_guest = 0',
-    [cleanUsername]
-  );
+  const user = await findUserByIdentifier(db, identifier);
 
   if (!user) {
-    throw new Error('User does not exist. Please check your username or register.');
+    throw new Error('User does not exist. Please check your username/mobile or register.');
   }
   if (!verifyPassword(password, user.password_hash)) {
     throw new Error('Incorrect password. Please try again.');
   }
 
+  const token = await createSession(db, user.id);
+  return { user: formatUserRow(user), token };
+}
+
+export async function requestOtp(identifier) {
+  const db = await getDb();
+  const user = await findUserByIdentifier(db, identifier);
+  if (!user) {
+    throw new Error('No account found for that username or mobile number.');
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const expiresAt = Date.now() + 5 * 60 * 1000;
+
+  await db.run('UPDATE otp_codes SET used = 1 WHERE user_id = ? AND used = 0', [user.id]);
+  await db.run('INSERT INTO otp_codes (user_id, code, expires_at, used) VALUES (?, ?, ?, 0)', [
+    user.id,
+    code,
+    expiresAt,
+  ]);
+
+  return {
+    code,
+    target: user.phone || user.username,
+    expires_in_seconds: 300,
+  };
+}
+
+export async function verifyOtp({ identifier, otp }) {
+  const db = await getDb();
+  const user = await findUserByIdentifier(db, identifier);
+  if (!user) {
+    throw new Error('No account found for that username or mobile number.');
+  }
+
+  const record = await db.get(
+    'SELECT id, code, expires_at FROM otp_codes WHERE user_id = ? AND used = 0 ORDER BY id DESC LIMIT 1',
+    [user.id]
+  );
+
+  if (!record) {
+    throw new Error('No active OTP found. Please request a new OTP.');
+  }
+  if (Date.now() > Number(record.expires_at)) {
+    await db.run('UPDATE otp_codes SET used = 1 WHERE id = ?', [record.id]);
+    throw new Error('OTP expired. Please request a new one.');
+  }
+  if (record.code !== otp.trim()) {
+    throw new Error('Invalid OTP code. Please try again.');
+  }
+
+  await db.run('UPDATE otp_codes SET used = 1 WHERE id = ?', [record.id]);
   const token = await createSession(db, user.id);
   return { user: formatUserRow(user), token };
 }

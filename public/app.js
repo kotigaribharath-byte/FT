@@ -5,11 +5,13 @@ const state = {
   transactions: [],
   type: 'expense',
   page: 'dashboard',
+  loginMethod: 'password',
 };
 
 // Screens, Navigation & Auth elements
 const authScreenEl = document.getElementById('auth-screen');
 const appScreenEl = document.getElementById('app-screen');
+const walletBackdropEl = document.getElementById('wallet-backdrop');
 const navLinks = document.querySelectorAll('.nav-link');
 const pageSections = {
   dashboard: document.getElementById('page-dashboard'),
@@ -18,7 +20,17 @@ const pageSections = {
   settings: document.getElementById('page-settings'),
 };
 const authTabs = document.querySelectorAll('.auth-tab');
+const authThemeToggleEl = document.getElementById('auth-theme-toggle');
+const methodButtons = document.querySelectorAll('.method-btn');
 const loginFormEl = document.getElementById('login-form');
+const loginIdentifierInput = document.getElementById('login-identifier');
+const loginPasswordGroupEl = document.getElementById('login-password-group');
+const loginPasswordInput = document.getElementById('login-password');
+const loginOtpGroupEl = document.getElementById('login-otp-group');
+const sendOtpBtnEl = document.getElementById('send-otp-btn');
+const loginOtpInput = document.getElementById('login-otp');
+const otpDemoBoxEl = document.getElementById('otp-demo-box');
+const loginSubmitBtnEl = document.getElementById('login-submit-btn');
 const registerFormEl = document.getElementById('register-form');
 const guestFormEl = document.getElementById('guest-form');
 const loginErrorEl = document.getElementById('login-error');
@@ -90,7 +102,9 @@ function showToast(message) {
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  themeToggleEl.textContent = theme === 'dark' ? '☀️' : '🌙';
+  const icon = theme === 'dark' ? '☀️' : '🌙';
+  themeToggleEl.textContent = icon;
+  authThemeToggleEl.textContent = icon;
   localStorage.setItem('ft_theme', theme);
   scheduleWalletUpdate();
 }
@@ -508,7 +522,59 @@ function showAuthScreen() {
   state.transactions = [];
   appScreenEl.hidden = true;
   authScreenEl.hidden = false;
+  scheduleWalletUpdate();
 }
+
+function setLoginMethod(method) {
+  state.loginMethod = method;
+  for (const btn of methodButtons) {
+    btn.classList.toggle('active', btn.dataset.method === method);
+  }
+  const isOtp = method === 'otp';
+  loginPasswordGroupEl.hidden = isOtp;
+  loginOtpGroupEl.hidden = !isOtp;
+  loginPasswordInput.required = !isOtp;
+  loginOtpInput.required = isOtp;
+  loginSubmitBtnEl.textContent = isOtp ? 'Verify & Log In' : 'Log In';
+  loginErrorEl.hidden = true;
+}
+
+for (const btn of methodButtons) {
+  btn.addEventListener('click', () => setLoginMethod(btn.dataset.method));
+}
+
+sendOtpBtnEl.addEventListener('click', async () => {
+  loginErrorEl.hidden = true;
+  otpDemoBoxEl.hidden = true;
+
+  const identifier = loginIdentifierInput.value.trim();
+  if (!identifier) {
+    loginErrorEl.textContent = 'Enter your username or mobile number first.';
+    loginErrorEl.hidden = false;
+    loginIdentifierInput.focus();
+    return;
+  }
+
+  const origText = sendOtpBtnEl.textContent;
+  sendOtpBtnEl.disabled = true;
+  sendOtpBtnEl.textContent = 'Sending...';
+  try {
+    const res = await api('/api/auth/otp/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier }),
+    });
+    otpDemoBoxEl.textContent = `Demo OTP for ${res.target}: ${res.demo_otp} (valid 5 min · plug in SMS API later)`;
+    otpDemoBoxEl.hidden = false;
+    loginOtpInput.focus();
+  } catch (err) {
+    loginErrorEl.textContent = err.message;
+    loginErrorEl.hidden = false;
+  } finally {
+    sendOtpBtnEl.disabled = false;
+    sendOtpBtnEl.textContent = origText;
+  }
+});
 
 // --- Role Selector Card Events ---
 
@@ -553,16 +619,22 @@ loginFormEl.addEventListener('submit', async (event) => {
   event.preventDefault();
   loginErrorEl.hidden = true;
   try {
-    await withButtonLoading(loginFormEl, 'Logging in...', async () => {
-      const { user } = await api('/api/auth/login', {
+    const isOtp = state.loginMethod === 'otp';
+    const busyText = isOtp ? 'Verifying OTP...' : 'Logging in...';
+    await withButtonLoading(loginFormEl, busyText, async () => {
+      const endpoint = isOtp ? '/api/auth/otp/verify' : '/api/auth/login';
+      const payload = isOtp
+        ? { identifier: loginIdentifierInput.value, otp: loginOtpInput.value }
+        : { identifier: loginIdentifierInput.value, password: loginPasswordInput.value };
+
+      const { user } = await api(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: document.getElementById('login-username').value,
-          password: document.getElementById('login-password').value,
-        }),
+        body: JSON.stringify(payload),
       });
       loginFormEl.reset();
+      otpDemoBoxEl.hidden = true;
+      setLoginMethod('password');
       await enterApp(user);
       showToast(`Welcome back, ${user.name}!`);
     });
@@ -583,6 +655,7 @@ registerFormEl.addEventListener('submit', async (event) => {
         body: JSON.stringify({
           name: document.getElementById('reg-name').value,
           username: document.getElementById('reg-username').value,
+          phone: document.getElementById('reg-phone').value,
           password: document.getElementById('reg-password').value,
           country_code: regCountryEl.value,
           role: document.getElementById('reg-role').value,
@@ -630,10 +703,13 @@ logoutBtnEl.addEventListener('click', async () => {
   showToast('Signed out');
 });
 
-themeToggleEl.addEventListener('click', () => {
+function toggleTheme() {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   applyTheme(next);
-});
+}
+
+themeToggleEl.addEventListener('click', toggleTheme);
+authThemeToggleEl.addEventListener('click', toggleTheme);
 
 // --- Profile Switcher Events ---
 
@@ -762,7 +838,25 @@ let walletRafId = null;
 
 function updateWalletOnScroll() {
   walletRafId = null;
-  if (state.page !== 'dashboard') return;
+  const isDark = document.documentElement.dataset.theme === 'dark';
+  const rootStyle = document.documentElement.style;
+
+  if (!authScreenEl.hidden) {
+    walletBackdropEl.hidden = false;
+    rootStyle.setProperty('--wallet-scale', '1.38');
+    rootStyle.setProperty('--wallet-fan', '16px');
+    rootStyle.setProperty('--wallet-opacity', isDark ? '0.28' : '0.18');
+    return;
+  }
+
+  if (state.page !== 'dashboard') {
+    walletBackdropEl.hidden = true;
+    return;
+  }
+
+  walletBackdropEl.hidden = false;
+  rootStyle.setProperty('--wallet-tx', '0px');
+  rootStyle.setProperty('--wallet-ty', '0px');
 
   const maxScroll = Math.max(
     document.documentElement.scrollHeight - window.innerHeight,
@@ -771,15 +865,27 @@ function updateWalletOnScroll() {
   const progress = Math.min(Math.max(window.scrollY / maxScroll, 0), 1);
   const scale = 1 + progress * 1.75;
   const fanPx = progress * 28;
-  const isDark = document.documentElement.dataset.theme === 'dark';
   const baseOpacity = isDark ? 0.24 : 0.16;
   const opacity = Math.min(baseOpacity + progress * 0.12, 0.38);
 
-  const rootStyle = document.documentElement.style;
   rootStyle.setProperty('--wallet-scale', scale.toFixed(3));
   rootStyle.setProperty('--wallet-fan', `${fanPx.toFixed(1)}px`);
   rootStyle.setProperty('--wallet-opacity', opacity.toFixed(3));
 }
+
+// Gentle mouse parallax for the Wallet backdrop on the Login screen
+window.addEventListener(
+  'mousemove',
+  (event) => {
+    if (authScreenEl.hidden) return;
+    const dx = (event.clientX / window.innerWidth - 0.5) * 24;
+    const dy = (event.clientY / window.innerHeight - 0.5) * 18;
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--wallet-tx', `${dx.toFixed(1)}px`);
+    rootStyle.setProperty('--wallet-ty', `${dy.toFixed(1)}px`);
+  },
+  { passive: true }
+);
 
 function scheduleWalletUpdate() {
   if (walletRafId !== null) return;

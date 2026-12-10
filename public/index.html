@@ -9,8 +9,56 @@
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
 
+  <!-- Shared Dynamic Apple Wallet Background (Auth + Dashboard) -->
+  <div id="wallet-backdrop" class="wallet-backdrop" aria-hidden="true">
+    <svg id="wallet-svg" class="wallet-svg" viewBox="0 0 360 320" fill="none">
+      <defs>
+        <linearGradient id="walletBodyGrad" x1="40" y1="100" x2="320" y2="290" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#1e293b" />
+          <stop offset="100%" stop-color="#090d16" />
+        </linearGradient>
+        <linearGradient id="walletPocketGrad" x1="40" y1="145" x2="320" y2="290" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#334155" />
+          <stop offset="45%" stop-color="#1e293b" />
+          <stop offset="100%" stop-color="#0f172a" />
+        </linearGradient>
+      </defs>
+
+      <!-- Outer Wallet Shell -->
+      <rect x="44" y="96" width="272" height="190" rx="38" fill="url(#walletBodyGrad)" />
+
+      <!-- Stacked Apple-Wallet-Style Cards -->
+      <g id="wallet-card-1">
+        <rect x="62" y="54" width="236" height="90" rx="22" fill="#38bdf8" />
+      </g>
+      <g id="wallet-card-2">
+        <rect x="62" y="74" width="236" height="90" rx="22" fill="#10b981" />
+      </g>
+      <g id="wallet-card-3">
+        <rect x="62" y="94" width="236" height="90" rx="22" fill="#f59e0b" />
+      </g>
+      <g id="wallet-card-4">
+        <rect x="62" y="114" width="236" height="90" rx="22" fill="#f43f5e" />
+      </g>
+
+      <!-- Front Wallet Pocket with Signature Notch -->
+      <path
+        d="M44 152C44 142 52 134 62 134H132C142 134 146 156 180 156C214 156 218 134 228 134H298C308 134 316 142 316 152V248C316 269 299 286 278 286H82C61 286 44 269 44 248V152Z"
+        fill="url(#walletPocketGrad)"
+      />
+      <path
+        d="M44 152C44 142 52 134 62 134H132C142 134 146 156 180 156C214 156 218 134 228 134H298C308 134 316 142 316 152"
+        stroke="rgba(255,255,255,0.22)"
+        stroke-width="2"
+      />
+    </svg>
+  </div>
+
   <!-- Auth Screen: Login / Register / Guest -->
   <section id="auth-screen" class="auth-wrapper" hidden>
+    <button id="auth-theme-toggle" type="button" class="btn-icon auth-theme-btn" aria-label="Toggle dark mode" title="Toggle theme">
+      🌙
+    </button>
     <div class="card auth-card">
       <div class="auth-header">
         <div class="brand-row">
@@ -37,18 +85,52 @@
         <button type="button" class="auth-tab" data-tab="guest">Use as Guest</button>
       </div>
 
-      <!-- Login Form -->
+      <!-- Login Form (Username/Mobile + Password or OTP) -->
       <form id="login-form" class="tx-form">
         <div class="field">
-          <label for="login-username">Username</label>
-          <input id="login-username" type="text" placeholder="Enter your username" autocomplete="username" required />
+          <label for="login-identifier">Username or Mobile Number</label>
+          <input
+            id="login-identifier"
+            type="text"
+            placeholder="e.g. bharath99 or +919876543210"
+            autocomplete="username"
+            required
+          />
         </div>
-        <div class="field">
+
+        <div class="auth-method-toggle" role="group" aria-label="Login method">
+          <button type="button" class="method-btn active" data-method="password">Password</button>
+          <button type="button" class="method-btn" data-method="otp">OTP Login</button>
+        </div>
+
+        <div id="login-password-group" class="field">
           <label for="login-password">Password</label>
-          <input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+          <input
+            id="login-password"
+            type="password"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+            required
+          />
         </div>
+
+        <div id="login-otp-group" class="otp-group" hidden>
+          <div class="otp-row">
+            <button id="send-otp-btn" type="button" class="btn-otp-send">Send OTP</button>
+            <input
+              id="login-otp"
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              placeholder="6-digit OTP"
+              class="otp-input"
+            />
+          </div>
+          <p id="otp-demo-box" class="otp-demo-box" hidden></p>
+        </div>
+
         <p id="login-error" class="form-error" hidden></p>
-        <button type="submit" class="btn-primary">Log In</button>
+        <button id="login-submit-btn" type="submit" class="btn-primary">Log In</button>
       </form>
 
       <!-- Register Form -->
@@ -63,9 +145,15 @@
             <input id="reg-username" type="text" placeholder="e.g. bharath99" minlength="3" required />
           </div>
         </div>
-        <div class="field">
-          <label for="reg-password">Password</label>
-          <input id="reg-password" type="password" placeholder="Min 4 characters" minlength="4" autocomplete="new-password" required />
+        <div class="field-row">
+          <div class="field">
+            <label for="reg-phone">Mobile Number (optional)</label>
+            <input id="reg-phone" type="tel" placeholder="e.g. +919876543210" />
+          </div>
+          <div class="field">
+            <label for="reg-password">Password</label>
+            <input id="reg-password" type="password" placeholder="Min 4 chars" minlength="4" autocomplete="new-password" required />
+          </div>
         </div>
         <div class="field">
           <label for="reg-country">Country (sets your currency)</label>
@@ -164,51 +252,6 @@
 
     <!-- PAGE 1: DASHBOARD (with Scroll-Zooming Apple Wallet Background) -->
     <main id="page-dashboard" class="page active-page">
-      <!-- Dynamic Scroll-Linked Apple Wallet Background -->
-      <div id="wallet-backdrop" class="wallet-backdrop" aria-hidden="true">
-        <svg id="wallet-svg" class="wallet-svg" viewBox="0 0 360 320" fill="none">
-          <defs>
-            <linearGradient id="walletBodyGrad" x1="40" y1="100" x2="320" y2="290" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#1e293b" />
-              <stop offset="100%" stop-color="#090d16" />
-            </linearGradient>
-            <linearGradient id="walletPocketGrad" x1="40" y1="145" x2="320" y2="290" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#334155" />
-              <stop offset="45%" stop-color="#1e293b" />
-              <stop offset="100%" stop-color="#0f172a" />
-            </linearGradient>
-          </defs>
-
-          <!-- Outer Wallet Shell -->
-          <rect x="44" y="96" width="272" height="190" rx="38" fill="url(#walletBodyGrad)" />
-
-          <!-- Stacked Apple-Wallet-Style Cards -->
-          <g id="wallet-card-1">
-            <rect x="62" y="54" width="236" height="90" rx="22" fill="#38bdf8" />
-          </g>
-          <g id="wallet-card-2">
-            <rect x="62" y="74" width="236" height="90" rx="22" fill="#10b981" />
-          </g>
-          <g id="wallet-card-3">
-            <rect x="62" y="94" width="236" height="90" rx="22" fill="#f59e0b" />
-          </g>
-          <g id="wallet-card-4">
-            <rect x="62" y="114" width="236" height="90" rx="22" fill="#f43f5e" />
-          </g>
-
-          <!-- Front Wallet Pocket with Signature Notch -->
-          <path
-            d="M44 152C44 142 52 134 62 134H132C142 134 146 156 180 156C214 156 218 134 228 134H298C308 134 316 142 316 152V248C316 269 299 286 278 286H82C61 286 44 269 44 248V152Z"
-            fill="url(#walletPocketGrad)"
-          />
-          <path
-            d="M44 152C44 142 52 134 62 134H132C142 134 146 156 180 156C214 156 218 134 228 134H298C308 134 316 142 316 152"
-            stroke="rgba(255,255,255,0.22)"
-            stroke-width="2"
-          />
-        </svg>
-      </div>
-
       <div class="dashboard-content">
         <!-- Apple-Style Hero Section -->
         <section class="hero-section reveal-on-scroll is-visible">
