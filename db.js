@@ -172,6 +172,9 @@ async function getDb() {
   if (adapter) return adapter;
   if (!initPromise) {
     initPromise = (async () => {
+      if (process.env.VERCEL && !USE_POSTGRES) {
+        throw new Error('DATABASE_URL environment variable is not configured on Vercel');
+      }
       const instance = USE_POSTGRES
         ? await createPostgresAdapter()
         : await createSqliteAdapter();

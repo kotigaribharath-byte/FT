@@ -360,11 +360,17 @@ export async function requestHandler(req, res) {
   }
 }
 
+export default requestHandler;
+
 export function createServer() {
   return http.createServer(requestHandler);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (
+  !process.env.VERCEL &&
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const server = createServer();
   server.listen(PORT, () => {
     console.log(`Finance Tracker running at http://localhost:${PORT}`);
