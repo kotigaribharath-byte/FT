@@ -89,13 +89,23 @@ async function createSqliteAdapter() {
   };
 }
 
+function normalizeDatabaseUrl(raw) {
+  if (!raw) return '';
+  const match = raw.trim().match(/postgres(?:ql)?:\/\/[^\s'"]+/i);
+  return match ? match[0] : raw.trim();
+}
+
 async function createPostgresAdapter() {
   const { Pool } = await import('pg');
-  const isLocal = process.env.DATABASE_URL.includes('localhost') ||
-    process.env.DATABASE_URL.includes('127.0.0.1');
+  const connectionString = normalizeDatabaseUrl(process.env.DATABASE_URL);
+  const parsedHost = new URL(connectionString).hostname;
+  if (!parsedHost || parsedHost === 'base') {
+    throw new Error(`Invalid DATABASE_URL host "${parsedHost}". Paste the full Neon postgresql://... URL.`);
+  }
+  const isLocal = parsedHost === 'localhost' || parsedHost === '127.0.0.1';
 
   const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString,
     ssl: isLocal ? false : { rejectUnauthorized: false },
   });
 
