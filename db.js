@@ -8,6 +8,7 @@ const USE_POSTGRES = Boolean(process.env.DATABASE_URL);
 
 let adapter = null;
 let initPromise = null;
+let cachedCategories = null;
 
 function toPgPlaceholders(sql) {
   let index = 0;
@@ -106,48 +107,50 @@ async function createPostgresAdapter() {
 
   const pool = new Pool({
     connectionString,
+    max: 5,
     ssl: isLocal ? false : { rejectUnauthorized: false },
   });
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS users (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      username TEXT UNIQUE,
-      password_hash TEXT,
-      country_code TEXT NOT NULL DEFAULT 'IN',
-      role TEXT NOT NULL DEFAULT 'student' CHECK(role IN ('student', 'employee')),
-      is_guest INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::TEXT)
-    );
-
-    CREATE TABLE IF NOT EXISTS sessions (
-      token TEXT PRIMARY KEY,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::TEXT)
-    );
-
-    CREATE TABLE IF NOT EXISTS categories (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL UNIQUE,
-      type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
-      color TEXT NOT NULL DEFAULT '#6366f1',
-      audience TEXT NOT NULL DEFAULT 'all' CHECK(audience IN ('all', 'student', 'employee'))
-    );
-
-    CREATE TABLE IF NOT EXISTS transactions (
-      id SERIAL PRIMARY KEY,
-      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-      type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
-      amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
-      category_id INTEGER NOT NULL REFERENCES categories(id),
-      description TEXT NOT NULL DEFAULT '',
-      date TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::TEXT)
-    );
-  `);
-
   return {
+    async ensureSchema() {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS users (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL,
+          username TEXT UNIQUE,
+          password_hash TEXT,
+          country_code TEXT NOT NULL DEFAULT 'IN',
+          role TEXT NOT NULL DEFAULT 'student' CHECK(role IN ('student', 'employee')),
+          is_guest INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::TEXT)
+        );
+
+        CREATE TABLE IF NOT EXISTS sessions (
+          token TEXT PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::TEXT)
+        );
+
+        CREATE TABLE IF NOT EXISTS categories (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL UNIQUE,
+          type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+          color TEXT NOT NULL DEFAULT '#6366f1',
+          audience TEXT NOT NULL DEFAULT 'all' CHECK(audience IN ('all', 'student', 'employee'))
+        );
+
+        CREATE TABLE IF NOT EXISTS transactions (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+          amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
+          category_id INTEGER NOT NULL REFERENCES categories(id),
+          description TEXT NOT NULL DEFAULT '',
+          date TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::TEXT)
+        );
+      `);
+    },
     async all(sql, params = []) {
       const res = await pool.query(toPgPlaceholders(sql), params);
       return res.rows;
@@ -178,6 +181,19 @@ const DEFAULT_CATEGORIES = [
   { name: 'Other Expense', type: 'expense', color: '#64748b', audience: 'all' },
 ];
 
+async function seedDefaultCategories(instance) {
+  const placeholders = DEFAULT_CATEGORIES.map(() => '(?, ?, ?, ?)').join(', ');
+  const params = DEFAULT_CATEGORIES.flatMap((c) => [c.name, c.type, c.color, c.audience]);
+  await instance.run(
+    `
+    INSERT INTO categories (name, type, color, audience)
+    VALUES ${placeholders}
+    ON CONFLICT(name) DO UPDATE SET audience = excluded.audience
+  `,
+    params
+  );
+}
+
 async function getDb() {
   if (adapter) return adapter;
   if (!initPromise) {
@@ -189,16 +205,28 @@ async function getDb() {
         ? await createPostgresAdapter()
         : await createSqliteAdapter();
 
-      for (const cat of DEFAULT_CATEGORIES) {
-        await instance.run(
-          `
-          INSERT INTO categories (name, type, color, audience)
-          VALUES (?, ?, ?, ?)
-          ON CONFLICT(name) DO UPDATE SET audience = excluded.audience
-        `,
-          [cat.name, cat.type, cat.color, cat.audience]
+      let rows = [];
+      try {
+        rows = await instance.all(
+          'SELECT id, name, type, color, audience FROM categories ORDER BY id'
+        );
+      } catch {
+        if (instance.ensureSchema) {
+          await instance.ensureSchema();
+        }
+      }
+
+      if (rows.length < DEFAULT_CATEGORIES.length) {
+        if (instance.ensureSchema) {
+          await instance.ensureSchema();
+        }
+        await seedDefaultCategories(instance);
+        rows = await instance.all(
+          'SELECT id, name, type, color, audience FROM categories ORDER BY id'
         );
       }
+
+      cachedCategories = rows.map((row) => ({ ...row, id: Number(row.id) }));
       adapter = instance;
       return adapter;
     })();
@@ -341,21 +369,14 @@ export async function updateUserProfile(userId, { countryCode, role }) {
 // --- Category & Transaction Functions ---
 
 export async function getCategories({ type, role } = {}) {
-  const db = await getDb();
-  const conditions = [];
-  const params = [];
-
-  if (type) {
-    conditions.push('type = ?');
-    params.push(type);
-  }
-  if (role === 'student' || role === 'employee') {
-    conditions.push("(audience = 'all' OR audience = ?)");
-    params.push(role);
-  }
-
-  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  return db.all(`SELECT id, name, type, color, audience FROM categories ${where} ORDER BY id`, params);
+  await getDb();
+  return cachedCategories.filter((cat) => {
+    if (type && cat.type !== type) return false;
+    if ((role === 'student' || role === 'employee') && cat.audience !== 'all' && cat.audience !== role) {
+      return false;
+    }
+    return true;
+  });
 }
 
 const TRANSACTION_SELECT = `
@@ -395,7 +416,7 @@ export async function getTransactions(userId, { type, categoryId } = {}) {
 
 export async function createTransaction(userId, { type, amountCents, categoryId, description = '', date }) {
   const db = await getDb();
-  const category = await db.get('SELECT id, type FROM categories WHERE id = ?', [Number(categoryId)]);
+  const category = cachedCategories.find((c) => c.id === Number(categoryId));
 
   if (!category) {
     throw new Error('Category not found');
@@ -408,12 +429,19 @@ export async function createTransaction(userId, { type, amountCents, categoryId,
     `
     INSERT INTO transactions (user_id, type, amount_cents, category_id, description, date)
     VALUES (?, ?, ?, ?, ?, ?)
-    RETURNING id
+    RETURNING id, type, amount_cents, category_id, description, date, created_at
   `,
-    [userId, type, amountCents, Number(categoryId), description.trim(), date]
+    [userId, type, amountCents, category.id, description.trim(), date]
   );
 
-  return db.get(`${TRANSACTION_SELECT} WHERE t.id = ?`, [inserted.id]);
+  return {
+    ...inserted,
+    id: Number(inserted.id),
+    amount_cents: Number(inserted.amount_cents),
+    category_id: Number(inserted.category_id),
+    category_name: category.name,
+    category_color: category.color,
+  };
 }
 
 export async function deleteTransaction(userId, id) {
@@ -427,33 +455,34 @@ export async function deleteTransaction(userId, id) {
 
 export async function getSummary(userId) {
   const db = await getDb();
-  const totals = await db.get(
-    `
-    SELECT
-      COALESCE(SUM(CASE WHEN type = 'income' THEN amount_cents ELSE 0 END), 0) AS income_cents,
-      COALESCE(SUM(CASE WHEN type = 'expense' THEN amount_cents ELSE 0 END), 0) AS expense_cents
-    FROM transactions
-    WHERE user_id = ?
-  `,
-    [userId]
-  );
-
-  const byCategory = await db.all(
-    `
-    SELECT
-      c.id,
-      c.name,
-      c.type,
-      c.color,
-      COALESCE(SUM(t.amount_cents), 0) AS total_cents
-    FROM categories c
-    JOIN transactions t ON t.category_id = c.id AND t.user_id = ?
-    GROUP BY c.id, c.name, c.type, c.color
-    HAVING COALESCE(SUM(t.amount_cents), 0) > 0
-    ORDER BY total_cents DESC
-  `,
-    [userId]
-  );
+  const [totals, byCategory] = await Promise.all([
+    db.get(
+      `
+      SELECT
+        COALESCE(SUM(CASE WHEN type = 'income' THEN amount_cents ELSE 0 END), 0) AS income_cents,
+        COALESCE(SUM(CASE WHEN type = 'expense' THEN amount_cents ELSE 0 END), 0) AS expense_cents
+      FROM transactions
+      WHERE user_id = ?
+    `,
+      [userId]
+    ),
+    db.all(
+      `
+      SELECT
+        c.id,
+        c.name,
+        c.type,
+        c.color,
+        COALESCE(SUM(t.amount_cents), 0) AS total_cents
+      FROM categories c
+      JOIN transactions t ON t.category_id = c.id AND t.user_id = ?
+      GROUP BY c.id, c.name, c.type, c.color
+      HAVING COALESCE(SUM(t.amount_cents), 0) > 0
+      ORDER BY total_cents DESC
+    `,
+      [userId]
+    ),
+  ]);
 
   const incomeCents = Number(totals?.income_cents || 0);
   const expenseCents = Number(totals?.expense_cents || 0);

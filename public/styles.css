@@ -509,6 +509,11 @@ body {
   transform: scale(0.99);
 }
 
+.btn-primary:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 /* Donut Chart + Breakdown */
 .donut-wrap {
   position: relative;

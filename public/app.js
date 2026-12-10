@@ -363,6 +363,23 @@ async function refreshData() {
   renderFilteredTransactions();
 }
 
+async function withButtonLoading(form, busyText, fn) {
+  const btn = form.querySelector('button[type="submit"]');
+  const originalText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = busyText;
+  }
+  try {
+    return await fn();
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = originalText;
+    }
+  }
+}
+
 async function enterApp(user) {
   state.user = user;
   authScreenEl.hidden = true;
@@ -370,10 +387,19 @@ async function enterApp(user) {
 
   dateInput.value = new Date().toISOString().slice(0, 10);
   applyUserProfileToUI();
-  state.categories = await api('/api/categories');
+
+  const [categories, summary, transactions] = await Promise.all([
+    api('/api/categories'),
+    api('/api/summary'),
+    api('/api/transactions'),
+  ]);
+
+  state.categories = categories;
+  state.transactions = transactions;
   renderFormCategories();
   renderFilterCategories();
-  await refreshData();
+  renderSummary(summary);
+  renderFilteredTransactions();
 }
 
 function showAuthScreen() {
@@ -426,17 +452,19 @@ loginFormEl.addEventListener('submit', async (event) => {
   event.preventDefault();
   loginErrorEl.hidden = true;
   try {
-    const { user } = await api('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: document.getElementById('login-username').value,
-        password: document.getElementById('login-password').value,
-      }),
+    await withButtonLoading(loginFormEl, 'Logging in...', async () => {
+      const { user } = await api('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('login-username').value,
+          password: document.getElementById('login-password').value,
+        }),
+      });
+      loginFormEl.reset();
+      await enterApp(user);
+      showToast(`Welcome back, ${user.name}!`);
     });
-    loginFormEl.reset();
-    await enterApp(user);
-    showToast(`Welcome back, ${user.name}!`);
   } catch (err) {
     loginErrorEl.textContent = err.message;
     loginErrorEl.hidden = false;
@@ -447,21 +475,23 @@ registerFormEl.addEventListener('submit', async (event) => {
   event.preventDefault();
   registerErrorEl.hidden = true;
   try {
-    const { user } = await api('/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: document.getElementById('reg-name').value,
-        username: document.getElementById('reg-username').value,
-        password: document.getElementById('reg-password').value,
-        country_code: regCountryEl.value,
-        role: document.getElementById('reg-role').value,
-      }),
+    await withButtonLoading(registerFormEl, 'Creating account...', async () => {
+      const { user } = await api('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('reg-name').value,
+          username: document.getElementById('reg-username').value,
+          password: document.getElementById('reg-password').value,
+          country_code: regCountryEl.value,
+          role: document.getElementById('reg-role').value,
+        }),
+      });
+      registerFormEl.reset();
+      resetRoleCards(registerFormEl);
+      await enterApp(user);
+      showToast('Account created!');
     });
-    registerFormEl.reset();
-    resetRoleCards(registerFormEl);
-    await enterApp(user);
-    showToast('Account created!');
   } catch (err) {
     registerErrorEl.textContent = err.message;
     registerErrorEl.hidden = false;
@@ -472,19 +502,21 @@ guestFormEl.addEventListener('submit', async (event) => {
   event.preventDefault();
   guestErrorEl.hidden = true;
   try {
-    const { user } = await api('/api/auth/guest', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: document.getElementById('guest-name').value || 'Guest',
-        country_code: guestCountryEl.value,
-        role: document.getElementById('guest-role').value,
-      }),
+    await withButtonLoading(guestFormEl, 'Starting...', async () => {
+      const { user } = await api('/api/auth/guest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('guest-name').value || 'Guest',
+          country_code: guestCountryEl.value,
+          role: document.getElementById('guest-role').value,
+        }),
+      });
+      guestFormEl.reset();
+      resetRoleCards(guestFormEl);
+      await enterApp(user);
+      showToast('Started as guest');
     });
-    guestFormEl.reset();
-    resetRoleCards(guestFormEl);
-    await enterApp(user);
-    showToast('Started as guest');
   } catch (err) {
     guestErrorEl.textContent = err.message;
     guestErrorEl.hidden = false;
@@ -516,10 +548,10 @@ async function handleProfileChange() {
     });
     state.user = user;
     applyUserProfileToUI();
-    state.categories = await api('/api/categories');
+    const [categories] = await Promise.all([api('/api/categories'), refreshData()]);
+    state.categories = categories;
     renderFormCategories();
     renderFilterCategories();
-    await refreshData();
     showToast(`Updated to ${user.country.name} (${user.country.currency}) · ${user.role}`);
   } catch (err) {
     showToast(err.message);
@@ -556,22 +588,24 @@ formEl.addEventListener('submit', async (event) => {
   }
 
   try {
-    await api('/api/transactions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: state.type,
-        amount_cents: amountMinor,
-        category_id: Number(categorySelect.value),
-        description: descriptionInput.value,
-        date: dateInput.value,
-      }),
-    });
+    await withButtonLoading(formEl, 'Adding...', async () => {
+      await api('/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: state.type,
+          amount_cents: amountMinor,
+          category_id: Number(categorySelect.value),
+          description: descriptionInput.value,
+          date: dateInput.value,
+        }),
+      });
 
-    amountInput.value = '';
-    descriptionInput.value = '';
-    await refreshData();
-    showToast('Transaction added');
+      amountInput.value = '';
+      descriptionInput.value = '';
+      await refreshData();
+      showToast('Transaction added');
+    });
   } catch (err) {
     formErrorEl.textContent = err.message;
     formErrorEl.hidden = false;
@@ -598,14 +632,14 @@ async function init() {
   const savedTheme = localStorage.getItem('ft_theme') || 'light';
   applyTheme(savedTheme);
 
-  state.countries = await api('/api/countries');
+  const [countries, me] = await Promise.all([api('/api/countries'), api('/api/auth/me')]);
+  state.countries = countries;
   populateCountrySelect(regCountryEl, 'IN');
   populateCountrySelect(guestCountryEl, 'IN');
   populateCountrySelect(profileCountryEl, 'IN');
 
-  const { user } = await api('/api/auth/me');
-  if (user) {
-    await enterApp(user);
+  if (me.user) {
+    await enterApp(me.user);
   } else {
     showAuthScreen();
   }
