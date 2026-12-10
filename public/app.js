@@ -843,9 +843,9 @@ function updateWalletOnScroll() {
 
   if (!authScreenEl.hidden) {
     walletBackdropEl.hidden = false;
-    rootStyle.setProperty('--wallet-scale', '1.38');
-    rootStyle.setProperty('--wallet-fan', '16px');
-    rootStyle.setProperty('--wallet-opacity', isDark ? '0.28' : '0.18');
+    rootStyle.setProperty('--wallet-scale', '1.55');
+    rootStyle.setProperty('--wallet-fan', '26px');
+    rootStyle.setProperty('--wallet-opacity', isDark ? '0.68' : '0.62');
     return;
   }
 
