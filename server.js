@@ -238,6 +238,18 @@ async function handleApi(req, res, url) {
     return false;
   }
 
+  const isProtectedRoute =
+    pathname === '/api/profile' ||
+    pathname === '/api/categories' ||
+    pathname === '/api/transactions' ||
+    pathname.startsWith('/api/transactions/') ||
+    pathname === '/api/summary';
+
+  if (!isProtectedRoute) {
+    sendJson(res, 404, { error: `API route not found: ${pathname}` });
+    return true;
+  }
+
   if (!currentUser) {
     sendJson(res, 401, { error: 'Please log in or continue as guest first' });
     return true;
