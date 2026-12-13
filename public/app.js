@@ -17,7 +17,7 @@ const pageSections = {
   dashboard: document.getElementById('page-dashboard'),
   transactions: document.getElementById('page-transactions'),
   analytics: document.getElementById('page-analytics'),
-  settings: document.getElementById('page-settings'),
+  profile: document.getElementById('page-profile'),
 };
 const authTabs = document.querySelectorAll('.auth-tab');
 const authThemeToggleEl = document.getElementById('auth-theme-toggle');
@@ -46,7 +46,39 @@ const userBadgeEl = document.getElementById('user-badge');
 const profileCountryEl = document.getElementById('profile-country');
 const profileRoleEl = document.getElementById('profile-role');
 const themeToggleEl = document.getElementById('theme-toggle');
+const navAvatarBtnEl = document.getElementById('nav-avatar-btn');
+const navAvatarImgEl = document.getElementById('nav-avatar-img');
+const navAvatarInitialsEl = document.getElementById('nav-avatar-initials');
 const logoutBtnEl = document.getElementById('logout-btn');
+
+// Profile Page elements
+const profileAvatarImgEl = document.getElementById('profile-avatar-img');
+const profileAvatarInitialsEl = document.getElementById('profile-avatar-initials');
+const avatarInputEl = document.getElementById('avatar-input');
+const avatarUploadBtnEl = document.getElementById('avatar-upload-btn');
+const avatarRemoveBtnEl = document.getElementById('avatar-remove-btn');
+const profileDisplayNameEl = document.getElementById('profile-display-name');
+const profileDisplayHandleEl = document.getElementById('profile-display-handle');
+const profileDisplayBioEl = document.getElementById('profile-display-bio');
+const profileRoleBadgeEl = document.getElementById('profile-role-badge');
+const profileCurrencyBadgeEl = document.getElementById('profile-currency-badge');
+const profileTxBadgeEl = document.getElementById('profile-tx-badge');
+const profileJoinedBadgeEl = document.getElementById('profile-joined-badge');
+const profileFormEl = document.getElementById('profile-form');
+const editNameInput = document.getElementById('edit-name');
+const editAgeInput = document.getElementById('edit-age');
+const editEmailInput = document.getElementById('edit-email');
+const editPhoneInput = document.getElementById('edit-phone');
+const editCountrySelect = document.getElementById('edit-country');
+const editRoleSelect = document.getElementById('edit-role');
+const editBioInput = document.getElementById('edit-bio');
+const profileErrorEl = document.getElementById('profile-error');
+const passwordCardEl = document.getElementById('password-card');
+const passwordFormEl = document.getElementById('password-form');
+const currentPasswordInput = document.getElementById('current-password');
+const newPasswordInput = document.getElementById('new-password');
+const confirmPasswordInput = document.getElementById('confirm-password');
+const passwordErrorEl = document.getElementById('password-error');
 
 // Summary & Tracker elements
 const totalBalanceEl = document.getElementById('total-balance');
@@ -202,6 +234,39 @@ function populateCountrySelect(selectEl, defaultCode = 'IN') {
   selectEl.value = defaultCode;
 }
 
+function getInitials(name = 'User') {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function renderAvatarElements() {
+  const initials = getInitials(state.user.name);
+  const avatarUrl = state.user.avatar_url;
+
+  navAvatarInitialsEl.textContent = initials;
+  profileAvatarInitialsEl.textContent = initials;
+
+  if (avatarUrl) {
+    navAvatarImgEl.src = avatarUrl;
+    navAvatarImgEl.hidden = false;
+    navAvatarInitialsEl.hidden = true;
+
+    profileAvatarImgEl.src = avatarUrl;
+    profileAvatarImgEl.hidden = false;
+    profileAvatarInitialsEl.hidden = true;
+    avatarRemoveBtnEl.hidden = false;
+  } else {
+    navAvatarImgEl.hidden = true;
+    navAvatarInitialsEl.hidden = false;
+
+    profileAvatarImgEl.hidden = true;
+    profileAvatarInitialsEl.hidden = false;
+    avatarRemoveBtnEl.hidden = true;
+  }
+}
+
 function applyUserProfileToUI() {
   const country = getActiveCountry();
   const incomeLabel = getIncomeLabel();
@@ -221,6 +286,37 @@ function applyUserProfileToUI() {
   amountInput.step = country.decimals === 0 ? '1' : '0.01';
   amountInput.min = country.decimals === 0 ? '1' : '0.01';
   amountInput.placeholder = country.decimals === 0 ? '0' : '0.00';
+
+  // Profile page identity + form sync
+  renderAvatarElements();
+  profileDisplayNameEl.textContent = state.user.name;
+  profileDisplayHandleEl.textContent = state.user.is_guest
+    ? 'Guest Account'
+    : `@${state.user.username}`;
+  profileDisplayBioEl.textContent = state.user.bio || 'Add a short bio or occupation';
+  profileRoleBadgeEl.textContent =
+    state.user.role === 'student' ? '🎓 Student' : '💼 Employee';
+  profileCurrencyBadgeEl.textContent = `${country.name} · ${country.currency} (${country.symbol})`;
+  profileTxBadgeEl.textContent = String(state.transactions.length);
+
+  if (state.user.created_at) {
+    const joinedDate = new Date(state.user.created_at.replace(' ', 'T') + (state.user.created_at.includes('T') ? '' : 'Z'));
+    profileJoinedBadgeEl.textContent = Number.isNaN(joinedDate.getTime())
+      ? state.user.created_at.slice(0, 10)
+      : joinedDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  } else {
+    profileJoinedBadgeEl.textContent = 'Today';
+  }
+
+  editNameInput.value = state.user.name || '';
+  editAgeInput.value = state.user.age ?? '';
+  editEmailInput.value = state.user.email || '';
+  editPhoneInput.value = state.user.phone || '';
+  editCountrySelect.value = state.user.country_code;
+  editRoleSelect.value = state.user.role;
+  editBioInput.value = state.user.bio || '';
+
+  passwordCardEl.hidden = state.user.is_guest;
 }
 
 function renderFormCategories() {
@@ -510,6 +606,7 @@ async function refreshData() {
   ]);
 
   state.transactions = transactions;
+  profileTxBadgeEl.textContent = String(transactions.length);
   renderSummary(summary);
   renderRecentTransactions(transactions);
   renderFilteredTransactions();
@@ -548,6 +645,7 @@ async function enterApp(user) {
 
   state.categories = categories;
   state.transactions = transactions;
+  profileTxBadgeEl.textContent = String(transactions.length);
   renderFormCategories();
   renderFilterCategories();
   renderSummary(summary);
@@ -796,6 +894,140 @@ async function handleProfileChange() {
 
 profileCountryEl.addEventListener('change', handleProfileChange);
 profileRoleEl.addEventListener('change', handleProfileChange);
+navAvatarBtnEl.addEventListener('click', () => switchPage('profile'));
+
+// --- Profile Page: Photo Resize, Personal Details & Password ---
+
+function resizeAvatarToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const minSide = Math.min(img.width, img.height);
+      const sx = (img.width - minSide) / 2;
+      const sy = (img.height - minSide) / 2;
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+      resolve(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Could not read that image file'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+avatarUploadBtnEl.addEventListener('click', () => avatarInputEl.click());
+
+avatarInputEl.addEventListener('change', async () => {
+  const file = avatarInputEl.files?.[0];
+  avatarInputEl.value = '';
+  if (!file) return;
+
+  avatarUploadBtnEl.disabled = true;
+  avatarUploadBtnEl.textContent = 'Uploading...';
+  try {
+    const avatarUrl = await resizeAvatarToDataUrl(file);
+    const { user } = await api('/api/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ avatar_url: avatarUrl }),
+    });
+    state.user = user;
+    applyUserProfileToUI();
+    showToast('Profile photo updated!');
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    avatarUploadBtnEl.disabled = false;
+    avatarUploadBtnEl.textContent = 'Change Photo';
+  }
+});
+
+avatarRemoveBtnEl.addEventListener('click', async () => {
+  try {
+    const { user } = await api('/api/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ avatar_url: null }),
+    });
+    state.user = user;
+    applyUserProfileToUI();
+    showToast('Profile photo removed');
+  } catch (err) {
+    showToast(err.message);
+  }
+});
+
+profileFormEl.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  profileErrorEl.hidden = true;
+  try {
+    await withButtonLoading(profileFormEl, 'Saving...', async () => {
+      const prevRole = state.user.role;
+      const { user } = await api('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: editNameInput.value,
+          age: editAgeInput.value === '' ? null : Number(editAgeInput.value),
+          email: editEmailInput.value,
+          phone: editPhoneInput.value,
+          country_code: editCountrySelect.value,
+          role: editRoleSelect.value,
+          bio: editBioInput.value,
+        }),
+      });
+      state.user = user;
+      applyUserProfileToUI();
+      if (user.role !== prevRole) {
+        state.categories = await api('/api/categories');
+        renderFormCategories();
+        renderFilterCategories();
+      }
+      await refreshData();
+      showToast('Profile saved!');
+    });
+  } catch (err) {
+    profileErrorEl.textContent = err.message;
+    profileErrorEl.hidden = false;
+  }
+});
+
+passwordFormEl.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  passwordErrorEl.hidden = true;
+
+  if (newPasswordInput.value !== confirmPasswordInput.value) {
+    passwordErrorEl.textContent = 'New passwords do not match.';
+    passwordErrorEl.hidden = false;
+    return;
+  }
+
+  try {
+    await withButtonLoading(passwordFormEl, 'Updating...', async () => {
+      await api('/api/profile/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          current_password: currentPasswordInput.value,
+          new_password: newPasswordInput.value,
+        }),
+      });
+      passwordFormEl.reset();
+      showToast('Password updated!');
+    });
+  } catch (err) {
+    passwordErrorEl.textContent = err.message;
+    passwordErrorEl.hidden = false;
+  }
+});
 
 // --- Transaction Form & Filter Events ---
 
@@ -981,6 +1213,7 @@ async function init() {
   populateCountrySelect(regCountryEl, 'IN');
   populateCountrySelect(guestCountryEl, 'IN');
   populateCountrySelect(profileCountryEl, 'IN');
+  populateCountrySelect(editCountrySelect, 'IN');
 
   if (me.user) {
     await enterApp(me.user);

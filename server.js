@@ -13,6 +13,7 @@ import {
   getUserBySessionToken,
   deleteSession,
   updateUserProfile,
+  changeUserPassword,
   getCategories,
   getTransactions,
   createTransaction,
@@ -373,6 +374,7 @@ async function handleApi(req, res, url) {
 
   const isProtectedRoute =
     pathname === '/api/profile' ||
+    pathname === '/api/profile/password' ||
     pathname === '/api/categories' ||
     pathname === '/api/transactions' ||
     pathname.startsWith('/api/transactions/') ||
@@ -396,6 +398,7 @@ async function handleApi(req, res, url) {
       sendJson(res, 400, { error: 'Invalid JSON body' });
       return true;
     }
+
     const countryCode = body.country_code || currentUser.country_code;
     const role = body.role || currentUser.role;
     const profileErr = validateProfileFields(countryCode, role);
@@ -403,8 +406,104 @@ async function handleApi(req, res, url) {
       sendJson(res, 400, { error: profileErr });
       return true;
     }
-    const updatedUser = await updateUserProfile(currentUser.id, { countryCode, role });
-    sendJson(res, 200, { user: updatedUser });
+
+    const fields = { countryCode, role };
+
+    if (body.name !== undefined) {
+      if (typeof body.name !== 'string' || body.name.trim().length < 2) {
+        sendJson(res, 400, { error: 'Name must be at least 2 characters' });
+        return true;
+      }
+      fields.name = body.name;
+    }
+
+    if (body.age !== undefined) {
+      if (body.age === null || body.age === '') {
+        fields.age = null;
+      } else {
+        const parsedAge = Number(body.age);
+        if (!Number.isInteger(parsedAge) || parsedAge < 10 || parsedAge > 120) {
+          sendJson(res, 400, { error: 'Age must be a whole number between 10 and 120' });
+          return true;
+        }
+        fields.age = parsedAge;
+      }
+    }
+
+    if (body.email !== undefined) {
+      const cleanEmail = String(body.email).trim().toLowerCase();
+      if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        sendJson(res, 400, { error: 'Enter a valid email address' });
+        return true;
+      }
+      fields.email = cleanEmail;
+    }
+
+    if (body.phone !== undefined) {
+      const cleanPhone = normalizePhone(String(body.phone));
+      if (cleanPhone && !/^\+?\d{7,15}$/.test(cleanPhone)) {
+        sendJson(res, 400, { error: 'Enter a valid mobile number (7–15 digits)' });
+        return true;
+      }
+      fields.phone = cleanPhone;
+    }
+
+    if (body.bio !== undefined) {
+      if (typeof body.bio !== 'string' || body.bio.length > 160) {
+        sendJson(res, 400, { error: 'Bio must be 160 characters or less' });
+        return true;
+      }
+      fields.bio = body.bio;
+    }
+
+    if (body.avatar_url !== undefined) {
+      if (body.avatar_url === null || body.avatar_url === '') {
+        fields.avatarUrl = null;
+      } else if (
+        typeof body.avatar_url === 'string' &&
+        body.avatar_url.startsWith('data:image/') &&
+        body.avatar_url.length <= 450_000
+      ) {
+        fields.avatarUrl = body.avatar_url;
+      } else {
+        sendJson(res, 400, { error: 'Invalid or oversized profile photo (max ~300 KB)' });
+        return true;
+      }
+    }
+
+    try {
+      const updatedUser = await updateUserProfile(currentUser.id, fields);
+      sendJson(res, 200, { user: updatedUser });
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+    }
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/profile/password') {
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch {
+      sendJson(res, 400, { error: 'Invalid JSON body' });
+      return true;
+    }
+
+    const { current_password = '', new_password = '' } = body;
+    if (typeof new_password !== 'string' || new_password.length < 4) {
+      sendJson(res, 400, { error: 'New password must be at least 4 characters' });
+      return true;
+    }
+
+    try {
+      await changeUserPassword(currentUser.id, {
+        currentPassword: current_password,
+        newPassword: new_password,
+      });
+      sendJson(res, 200, { ok: true });
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+    }
     return true;
   }
 

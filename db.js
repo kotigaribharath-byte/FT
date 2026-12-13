@@ -28,6 +28,9 @@ async function createSqliteAdapter() {
       username TEXT UNIQUE,
       email TEXT,
       phone TEXT,
+      age INTEGER,
+      bio TEXT,
+      avatar_url TEXT,
       password_hash TEXT,
       country_code TEXT NOT NULL DEFAULT 'IN',
       role TEXT NOT NULL DEFAULT 'student' CHECK(role IN ('student', 'employee')),
@@ -82,6 +85,15 @@ async function createSqliteAdapter() {
   }
   if (!userCols.some((c) => c.name === 'email')) {
     sqlite.exec('ALTER TABLE users ADD COLUMN email TEXT');
+  }
+  if (!userCols.some((c) => c.name === 'age')) {
+    sqlite.exec('ALTER TABLE users ADD COLUMN age INTEGER');
+  }
+  if (!userCols.some((c) => c.name === 'bio')) {
+    sqlite.exec('ALTER TABLE users ADD COLUMN bio TEXT');
+  }
+  if (!userCols.some((c) => c.name === 'avatar_url')) {
+    sqlite.exec('ALTER TABLE users ADD COLUMN avatar_url TEXT');
   }
   sqlite.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL');
   sqlite.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL');
@@ -151,6 +163,9 @@ async function createPostgresAdapter() {
           username TEXT UNIQUE,
           email TEXT,
           phone TEXT,
+          age INTEGER,
+          bio TEXT,
+          avatar_url TEXT,
           password_hash TEXT,
           country_code TEXT NOT NULL DEFAULT 'IN',
           role TEXT NOT NULL DEFAULT 'student' CHECK(role IN ('student', 'employee')),
@@ -160,6 +175,9 @@ async function createPostgresAdapter() {
 
         ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS age INTEGER;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL;
         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL;
 
@@ -261,7 +279,7 @@ async function getDb() {
       try {
         const [catRows] = await Promise.all([
           instance.all('SELECT id, name, type, color, audience FROM categories ORDER BY id'),
-          instance.get('SELECT phone, email FROM users LIMIT 1'),
+          instance.get('SELECT phone, email, age, bio, avatar_url FROM users LIMIT 1'),
           instance.get('SELECT attempts, created_at FROM otp_codes LIMIT 1'),
         ]);
         rows = catRows;
@@ -327,6 +345,9 @@ function maskEmail(email) {
   return `${visible}***@${domain}`;
 }
 
+const USER_COLUMNS =
+  'id, name, username, email, phone, age, bio, avatar_url, country_code, role, is_guest, created_at';
+
 function formatUserRow(row) {
   if (!row) return null;
   return {
@@ -335,10 +356,14 @@ function formatUserRow(row) {
     username: row.username,
     email: row.email || null,
     phone: row.phone || null,
+    age: row.age !== null && row.age !== undefined ? Number(row.age) : null,
+    bio: row.bio || '',
+    avatar_url: row.avatar_url || null,
     country_code: row.country_code,
     country: getCountryByCode(row.country_code),
     role: row.role,
     is_guest: Boolean(row.is_guest),
+    created_at: row.created_at || null,
   };
 }
 
@@ -353,7 +378,7 @@ async function findUserByIdentifier(db, identifier) {
   const cleanPhone = normalizePhone(clean);
   return db.get(
     `
-    SELECT id, name, username, email, phone, password_hash, country_code, role, is_guest
+    SELECT ${USER_COLUMNS}, password_hash
     FROM users
     WHERE is_guest = 0 AND (LOWER(username) = ? OR LOWER(email) = ? OR phone = ?)
   `,
@@ -392,7 +417,7 @@ export async function registerUser({ name, username, email = '', phone = '', pas
     `
     INSERT INTO users (name, username, email, phone, password_hash, country_code, role, is_guest)
     VALUES (?, ?, ?, ?, ?, ?, ?, 0)
-    RETURNING id, name, username, email, phone, country_code, role, is_guest
+    RETURNING ${USER_COLUMNS}
   `,
     [cleanName, cleanUsername, cleanEmail, cleanPhone, passwordHash, countryCode, role]
   );
@@ -516,7 +541,7 @@ export async function createGuestUser({ name = 'Guest', countryCode, role }) {
     `
     INSERT INTO users (name, username, password_hash, country_code, role, is_guest)
     VALUES (?, NULL, NULL, ?, ?, 1)
-    RETURNING id, name, username, country_code, role, is_guest
+    RETURNING ${USER_COLUMNS}
   `,
     [cleanName, countryCode, role]
   );
@@ -530,7 +555,9 @@ export async function getUserBySessionToken(token) {
   const db = await getDb();
   const row = await db.get(
     `
-    SELECT u.id, u.name, u.username, u.country_code, u.role, u.is_guest
+    SELECT
+      u.id, u.name, u.username, u.email, u.phone, u.age, u.bio, u.avatar_url,
+      u.country_code, u.role, u.is_guest, u.created_at
     FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token = ?
@@ -546,18 +573,70 @@ export async function deleteSession(token) {
   await db.run('DELETE FROM sessions WHERE token = ?', [token]);
 }
 
-export async function updateUserProfile(userId, { countryCode, role }) {
+export async function updateUserProfile(userId, fields) {
   const db = await getDb();
-  await db.run('UPDATE users SET country_code = ?, role = ? WHERE id = ?', [
-    countryCode,
-    role,
-    userId,
-  ]);
-  const row = await db.get(
-    'SELECT id, name, username, country_code, role, is_guest FROM users WHERE id = ?',
+  const current = await db.get(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, [userId]);
+  if (!current) {
+    throw new Error('User not found');
+  }
+
+  const nextName = fields.name !== undefined ? fields.name.trim() : current.name;
+  const nextCountry = fields.countryCode !== undefined ? fields.countryCode : current.country_code;
+  const nextRole = fields.role !== undefined ? fields.role : current.role;
+  const nextAge = fields.age !== undefined ? fields.age : current.age;
+  const nextBio = fields.bio !== undefined ? fields.bio.trim() : (current.bio || '');
+  const nextAvatar = fields.avatarUrl !== undefined ? fields.avatarUrl : current.avatar_url;
+  const nextEmail =
+    fields.email !== undefined ? (fields.email.trim().toLowerCase() || null) : current.email;
+  const nextPhone =
+    fields.phone !== undefined ? (normalizePhone(fields.phone) || null) : current.phone;
+
+  if (nextEmail) {
+    const emailConflict = await db.get(
+      'SELECT id FROM users WHERE LOWER(email) = ? AND id != ?',
+      [nextEmail, userId]
+    );
+    if (emailConflict) {
+      throw new Error('Email address is already used by another account');
+    }
+  }
+  if (nextPhone) {
+    const phoneConflict = await db.get(
+      'SELECT id FROM users WHERE phone = ? AND id != ?',
+      [nextPhone, userId]
+    );
+    if (phoneConflict) {
+      throw new Error('Mobile number is already used by another account');
+    }
+  }
+
+  await db.run(
+    `
+    UPDATE users
+    SET name = ?, email = ?, phone = ?, age = ?, bio = ?, avatar_url = ?, country_code = ?, role = ?
+    WHERE id = ?
+  `,
+    [nextName, nextEmail, nextPhone, nextAge, nextBio, nextAvatar, nextCountry, nextRole, userId]
+  );
+
+  const row = await db.get(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, [userId]);
+  return formatUserRow(row);
+}
+
+export async function changeUserPassword(userId, { currentPassword, newPassword }) {
+  const db = await getDb();
+  const user = await db.get(
+    'SELECT id, is_guest, password_hash FROM users WHERE id = ?',
     [userId]
   );
-  return formatUserRow(row);
+  if (!user || user.is_guest) {
+    throw new Error('Guest accounts do not have a password.');
+  }
+  if (!verifyPassword(currentPassword, user.password_hash)) {
+    throw new Error('Current password is incorrect.');
+  }
+  const nextHash = hashPassword(newPassword);
+  await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [nextHash, userId]);
 }
 
 // --- Category & Transaction Functions ---

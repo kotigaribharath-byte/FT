@@ -241,7 +241,7 @@
           <button type="button" class="nav-link active" data-page="dashboard">Dashboard</button>
           <button type="button" class="nav-link" data-page="transactions">Transactions</button>
           <button type="button" class="nav-link" data-page="analytics">Analytics</button>
-          <button type="button" class="nav-link" data-page="settings">Settings</button>
+          <button type="button" class="nav-link" data-page="profile">Profile</button>
         </nav>
 
         <div class="header-controls">
@@ -252,6 +252,10 @@
           </select>
           <button id="theme-toggle" type="button" class="btn-icon" aria-label="Toggle dark mode" title="Toggle theme">
             🌙
+          </button>
+          <button id="nav-avatar-btn" type="button" class="nav-avatar-btn" title="Open Profile" aria-label="Open Profile">
+            <img id="nav-avatar-img" alt="Profile" hidden />
+            <span id="nav-avatar-initials">U</span>
           </button>
           <button id="logout-btn" type="button" class="btn-secondary">Sign Out</button>
         </div>
@@ -438,14 +442,138 @@
       </section>
     </main>
 
-    <!-- PAGE 4: SETTINGS (Starter placeholder ready for next design step) -->
-    <main id="page-settings" class="page container" hidden>
-      <section class="glass-card">
-        <h2>Profile &amp; Preferences</h2>
-        <p class="subtitle">
-          Use the top bar anytime to switch your Country/Currency, Student vs. Employee mode, or Light/Dark theme. We'll design a dedicated Settings page next!
-        </p>
-      </section>
+    <!-- PAGE 4: PROFILE -->
+    <main id="page-profile" class="page container" hidden>
+      <div class="profile-grid">
+        <!-- Left Column: Identity Card + Security -->
+        <div class="profile-sidebar">
+          <section class="glass-card profile-identity-card">
+            <div class="avatar-ring">
+              <img id="profile-avatar-img" class="avatar-img" alt="Profile photo" hidden />
+              <span id="profile-avatar-initials" class="avatar-initials">U</span>
+            </div>
+
+            <div class="avatar-actions">
+              <input id="avatar-input" type="file" accept="image/*" hidden />
+              <button id="avatar-upload-btn" type="button" class="btn-apple-ghost btn-sm">
+                Change Photo
+              </button>
+              <button id="avatar-remove-btn" type="button" class="btn-secondary btn-sm" hidden>
+                Remove
+              </button>
+            </div>
+
+            <div class="profile-identity-text">
+              <h2 id="profile-display-name">User</h2>
+              <p id="profile-display-handle" class="muted-small">@user</p>
+              <p id="profile-display-bio" class="profile-bio-preview">Add a short bio or occupation</p>
+            </div>
+
+            <div class="profile-meta-list">
+              <div class="profile-meta-item">
+                <span class="muted-small">Account Mode</span>
+                <strong id="profile-role-badge">🎓 Student</strong>
+              </div>
+              <div class="profile-meta-item">
+                <span class="muted-small">Currency</span>
+                <strong id="profile-currency-badge">India · INR (₹)</strong>
+              </div>
+              <div class="profile-meta-item">
+                <span class="muted-small">Saved Entries</span>
+                <strong id="profile-tx-badge" class="tabular">0</strong>
+              </div>
+              <div class="profile-meta-item">
+                <span class="muted-small">Member Since</span>
+                <strong id="profile-joined-badge">—</strong>
+              </div>
+            </div>
+          </section>
+
+          <section id="password-card" class="glass-card">
+            <h2>Security &amp; Password</h2>
+            <form id="password-form" class="tx-form">
+              <div class="field">
+                <label for="current-password">Current Password</label>
+                <input id="current-password" type="password" autocomplete="current-password" required />
+              </div>
+              <div class="field">
+                <label for="new-password">New Password</label>
+                <input id="new-password" type="password" minlength="4" autocomplete="new-password" required />
+              </div>
+              <div class="field">
+                <label for="confirm-password">Confirm New Password</label>
+                <input id="confirm-password" type="password" minlength="4" autocomplete="new-password" required />
+              </div>
+              <p id="password-error" class="form-error" hidden></p>
+              <button type="submit" class="btn-primary">Update Password</button>
+            </form>
+          </section>
+        </div>
+
+        <!-- Right Column: Personal Details Form -->
+        <section class="glass-card profile-details-card">
+          <div class="section-head">
+            <div>
+              <h2>Personal Information</h2>
+              <span class="muted-small">Keep your details, currency, and OTP email up to date</span>
+            </div>
+          </div>
+
+          <form id="profile-form" class="tx-form">
+            <div class="field-row">
+              <div class="field">
+                <label for="edit-name">Full Name</label>
+                <input id="edit-name" type="text" minlength="2" required />
+              </div>
+              <div class="field">
+                <label for="edit-age">Age</label>
+                <input id="edit-age" type="number" min="10" max="120" placeholder="e.g. 21" />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="edit-email">Email Address (used for OTP Login)</label>
+                <input id="edit-email" type="email" placeholder="e.g. bharath@gmail.com" />
+              </div>
+              <div class="field">
+                <label for="edit-phone">Mobile Number</label>
+                <input id="edit-phone" type="tel" placeholder="e.g. +919876543210" />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="edit-country">Country (Currency)</label>
+                <select id="edit-country" required></select>
+              </div>
+              <div class="field">
+                <label for="edit-role">I am a...</label>
+                <select id="edit-role" required>
+                  <option value="student">🎓 Student (Pocket Money)</option>
+                  <option value="employee">💼 Employee (Income)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="edit-bio">Occupation / Bio</label>
+              <input
+                id="edit-bio"
+                type="text"
+                maxlength="160"
+                placeholder="e.g. Computer Science student, tracking monthly allowance"
+              />
+            </div>
+
+            <p id="profile-error" class="form-error" hidden></p>
+
+            <div class="profile-save-row">
+              <button type="submit" class="btn-primary">Save Profile</button>
+            </div>
+          </form>
+        </section>
+      </div>
     </main>
   </div>
 
