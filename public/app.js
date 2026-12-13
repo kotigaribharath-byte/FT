@@ -87,9 +87,28 @@ const donutCaptionEl = document.getElementById('donut-caption');
 const donutTotalEl = document.getElementById('donut-total');
 const donutLegendEl = document.getElementById('donut-legend');
 const breakdownEl = document.getElementById('category-breakdown');
+const bookTransitionEl = document.getElementById('book-transition');
+const bookWelcomeEl = document.getElementById('book-welcome');
 const toastEl = document.getElementById('toast');
 
 let toastTimer = null;
+let bookTimer = null;
+
+function playBookOpenTransition(name) {
+  if (!bookTransitionEl) return;
+  clearTimeout(bookTimer);
+  bookWelcomeEl.textContent = `Welcome, ${name} — opening your wallet...`;
+  bookTransitionEl.classList.remove('is-opening');
+  bookTransitionEl.hidden = false;
+  // Force reflow so the CSS animation restarts cleanly on every login/signup
+  void bookTransitionEl.offsetWidth;
+  bookTransitionEl.classList.add('is-opening');
+
+  bookTimer = setTimeout(() => {
+    bookTransitionEl.hidden = true;
+    bookTransitionEl.classList.remove('is-opening');
+  }, 1000);
+}
 
 function showToast(message) {
   toastEl.textContent = message;
@@ -636,6 +655,7 @@ loginFormEl.addEventListener('submit', async (event) => {
       otpDemoBoxEl.hidden = true;
       setLoginMethod('password');
       await enterApp(user);
+      playBookOpenTransition(user.name);
       showToast(`Welcome back, ${user.name}!`);
     });
   } catch (err) {
@@ -664,6 +684,7 @@ registerFormEl.addEventListener('submit', async (event) => {
       registerFormEl.reset();
       resetRoleCards(registerFormEl);
       await enterApp(user);
+      playBookOpenTransition(user.name);
       showToast('Account created!');
     });
   } catch (err) {
@@ -689,6 +710,7 @@ guestFormEl.addEventListener('submit', async (event) => {
       guestFormEl.reset();
       resetRoleCards(guestFormEl);
       await enterApp(user);
+      playBookOpenTransition(user.name);
       showToast('Started as guest');
     });
   } catch (err) {
