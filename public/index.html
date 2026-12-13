@@ -92,11 +92,11 @@
       <!-- Login Form (Username/Mobile + Password or OTP) -->
       <form id="login-form" class="tx-form">
         <div class="field">
-          <label for="login-identifier">Username or Mobile Number</label>
+          <label for="login-identifier">Email, Username, or Mobile</label>
           <input
             id="login-identifier"
             type="text"
-            placeholder="e.g. bharath99 or +919876543210"
+            placeholder="e.g. bharath@gmail.com or bharath99"
             autocomplete="username"
             required
           />
@@ -148,6 +148,10 @@
             <label for="reg-username">Username</label>
             <input id="reg-username" type="text" placeholder="e.g. bharath99" minlength="3" required />
           </div>
+        </div>
+        <div class="field">
+          <label for="reg-email">Email (for OTP Login)</label>
+          <input id="reg-email" type="email" placeholder="e.g. bharath@gmail.com" autocomplete="email" required />
         </div>
         <div class="field-row">
           <div class="field">

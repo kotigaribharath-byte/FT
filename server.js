@@ -117,6 +117,57 @@ function validateTransactionInput(body) {
   return null;
 }
 
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[ch]));
+}
+
+async function sendOtpEmail({ to, name, code }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    if (process.env.VERCEL) {
+      throw new Error('Email OTP is not configured yet: add RESEND_API_KEY in Vercel Environment Variables.');
+    }
+    console.log(`[DEV OTP] Code for ${to}: ${code}`);
+    return { delivered: false };
+  }
+
+  const from = process.env.RESEND_FROM || 'Finance Tracker <onboarding@resend.dev>';
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject: `${code} is your Finance Tracker login code`,
+      html: `
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:460px;margin:0 auto;padding:24px;color:#0f172a;">
+          <h2 style="margin:0 0 8px;">Finance Tracker Login Code</h2>
+          <p style="margin:0 0 18px;color:#475569;">Hi ${escapeHtml(name)}, use this one-time code to sign in. It expires in 5 minutes.</p>
+          <div style="font-size:32px;font-weight:800;letter-spacing:8px;padding:16px 20px;background:#f1f5f9;border-radius:12px;text-align:center;">
+            ${code}
+          </div>
+          <p style="margin:18px 0 0;font-size:12px;color:#94a3b8;">If you didn't request this code, you can safely ignore this email.</p>
+        </div>
+      `,
+    }),
+  });
+
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.message || 'Failed to send OTP email via Resend');
+  }
+  return { delivered: true };
+}
+
 /**
  * Handle public authentication & metadata endpoints. Returns true if handled.
  */
@@ -146,13 +197,18 @@ async function handleAuthRoutes(req, res, pathname, sessionToken, currentUser) {
       return true;
     }
 
-    const { name = '', username = '', phone = '', password = '', country_code, role } = body;
+    const { name = '', username = '', email = '', phone = '', password = '', country_code, role } = body;
     if (name.trim().length < 2) {
       sendJson(res, 400, { error: 'Name must be at least 2 characters' });
       return true;
     }
     if (username.trim().length < 3) {
       sendJson(res, 400, { error: 'Username must be at least 3 characters' });
+      return true;
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      sendJson(res, 400, { error: 'Enter a valid email address' });
       return true;
     }
     const cleanPhone = normalizePhone(phone);
@@ -174,6 +230,7 @@ async function handleAuthRoutes(req, res, pathname, sessionToken, currentUser) {
       const { user, token } = await registerUser({
         name,
         username,
+        email: cleanEmail,
         phone: cleanPhone,
         password,
         countryCode: country_code,
@@ -217,19 +274,29 @@ async function handleAuthRoutes(req, res, pathname, sessionToken, currentUser) {
 
     const identifier = (body.identifier || '').trim();
     if (!identifier) {
-      sendJson(res, 400, { error: 'Enter your username or mobile number first' });
+      sendJson(res, 400, { error: 'Enter your email, username, or mobile number first' });
       return true;
     }
 
     try {
       const result = await requestOtp(identifier);
-      sendJson(res, 200, {
-        message: 'OTP generated (demo mode — no SMS gateway configured)',
-        demo_otp: result.code,
-        target: result.target,
+      const delivery = await sendOtpEmail({
+        to: result.email,
+        name: result.name,
+        code: result.code,
       });
+
+      const payload = {
+        delivered: delivery.delivered,
+        target: result.maskedEmail,
+        cooldown_seconds: result.cooldownSeconds,
+        message: delivery.delivered
+          ? `OTP sent to ${result.maskedEmail} — check your inbox (valid 5 min)`
+          : `Local dev mode: OTP is ${result.code} (set RESEND_API_KEY to email ${result.maskedEmail})`,
+      };
+      sendJson(res, 200, payload);
     } catch (err) {
-      sendJson(res, 404, { error: err.message });
+      sendJson(res, err.statusCode || 400, { error: err.message });
     }
     return true;
   }

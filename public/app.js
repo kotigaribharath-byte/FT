@@ -582,19 +582,38 @@ for (const btn of methodButtons) {
   btn.addEventListener('click', () => setLoginMethod(btn.dataset.method));
 }
 
+let otpCooldownTimer = null;
+
+function startOtpCooldown(seconds) {
+  clearInterval(otpCooldownTimer);
+  let remaining = seconds;
+  sendOtpBtnEl.disabled = true;
+  sendOtpBtnEl.textContent = `Resend (${remaining}s)`;
+
+  otpCooldownTimer = setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      clearInterval(otpCooldownTimer);
+      sendOtpBtnEl.disabled = false;
+      sendOtpBtnEl.textContent = 'Send OTP';
+      return;
+    }
+    sendOtpBtnEl.textContent = `Resend (${remaining}s)`;
+  }, 1000);
+}
+
 sendOtpBtnEl.addEventListener('click', async () => {
   loginErrorEl.hidden = true;
   otpDemoBoxEl.hidden = true;
 
   const identifier = loginIdentifierInput.value.trim();
   if (!identifier) {
-    loginErrorEl.textContent = 'Enter your username or mobile number first.';
+    loginErrorEl.textContent = 'Enter your email, username, or mobile number first.';
     loginErrorEl.hidden = false;
     loginIdentifierInput.focus();
     return;
   }
 
-  const origText = sendOtpBtnEl.textContent;
   sendOtpBtnEl.disabled = true;
   sendOtpBtnEl.textContent = 'Sending...';
   try {
@@ -603,15 +622,15 @@ sendOtpBtnEl.addEventListener('click', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier }),
     });
-    otpDemoBoxEl.textContent = `Demo OTP for ${res.target}: ${res.demo_otp} (valid 5 min · plug in SMS API later)`;
+    otpDemoBoxEl.textContent = res.message;
     otpDemoBoxEl.hidden = false;
     loginOtpInput.focus();
+    startOtpCooldown(res.cooldown_seconds || 30);
   } catch (err) {
     loginErrorEl.textContent = err.message;
     loginErrorEl.hidden = false;
-  } finally {
     sendOtpBtnEl.disabled = false;
-    sendOtpBtnEl.textContent = origText;
+    sendOtpBtnEl.textContent = 'Send OTP';
   }
 });
 
@@ -694,6 +713,7 @@ registerFormEl.addEventListener('submit', async (event) => {
         body: JSON.stringify({
           name: document.getElementById('reg-name').value,
           username: document.getElementById('reg-username').value,
+          email: document.getElementById('reg-email').value,
           phone: document.getElementById('reg-phone').value,
           password: document.getElementById('reg-password').value,
           country_code: regCountryEl.value,
