@@ -221,21 +221,25 @@
 
   <!-- Main Apple-Style App Shell -->
   <div id="app-screen" class="app-shell" hidden>
-    <!-- Sticky Frosted-Glass Top Navigation -->
+    <!-- Sticky Frosted-Glass Top Navigation (Brand + Page Links Only) -->
     <header class="apple-nav">
       <div class="nav-inner">
-        <div class="nav-brand">
+        <button type="button" id="nav-brand-btn" class="nav-brand" aria-label="Go to Dashboard">
           <div class="nav-wallet-mini" aria-hidden="true">
             <svg viewBox="0 0 64 64" fill="none">
-              <rect x="8" y="14" width="48" height="36" rx="10" fill="#1e293b" />
-              <rect x="13" y="10" width="38" height="12" rx="4" fill="#38bdf8" />
-              <rect x="13" y="16" width="38" height="12" rx="4" fill="#10b981" />
-              <rect x="13" y="22" width="38" height="12" rx="4" fill="#f59e0b" />
-              <rect x="8" y="26" width="48" height="24" rx="9" fill="#0f172a" />
+              <rect x="6" y="14" width="52" height="40" rx="12" fill="#0f172a" />
+              <rect x="10" y="8" width="44" height="16" rx="5" fill="#38bdf8" />
+              <rect x="10" y="13" width="44" height="16" rx="5" fill="#10b981" />
+              <rect x="10" y="18" width="44" height="16" rx="5" fill="#f59e0b" />
+              <rect x="10" y="23" width="44" height="16" rx="5" fill="#f43f5e" />
+              <path
+                d="M6 31C6 28.8 7.8 27 10 27H23C25.2 27 26.2 31.5 32 31.5C37.8 31.5 38.8 27 41 27H54C56.2 27 58 28.8 58 31V44C58 49.5 53.5 54 48 54H16C10.5 54 6 49.5 6 44V31Z"
+                fill="#1e293b"
+              />
             </svg>
           </div>
-          <span class="nav-title">Finance Tracker</span>
-        </div>
+          <span class="nav-title">Finance <span class="nav-title-accent">Tracker</span></span>
+        </button>
 
         <nav class="nav-links" aria-label="Main navigation">
           <button type="button" class="nav-link active" data-page="dashboard">Dashboard</button>
@@ -243,117 +247,121 @@
           <button type="button" class="nav-link" data-page="analytics">Analytics</button>
           <button type="button" class="nav-link" data-page="profile">Profile</button>
         </nav>
-
-        <div class="header-controls">
-          <select id="profile-country" aria-label="Change country"></select>
-          <select id="profile-role" aria-label="Change role">
-            <option value="student">🎓 Student</option>
-            <option value="employee">💼 Employee</option>
-          </select>
-          <button id="theme-toggle" type="button" class="btn-icon" aria-label="Toggle dark mode" title="Toggle theme">
-            🌙
-          </button>
-          <button id="nav-avatar-btn" type="button" class="nav-avatar-btn" title="Open Profile" aria-label="Open Profile">
-            <img id="nav-avatar-img" alt="Profile" hidden />
-            <span id="nav-avatar-initials">U</span>
-          </button>
-          <button id="logout-btn" type="button" class="btn-secondary">Sign Out</button>
-        </div>
       </div>
     </header>
 
-    <!-- PAGE 1: DASHBOARD (Apple-Style App Info & Features Showcase) -->
+    <!-- Floating Right Utility Dock (Profile, Theme, Currency/Role, Sign Out) -->
+    <aside class="right-dock" aria-label="Quick controls">
+      <button id="nav-avatar-btn" type="button" class="dock-btn nav-avatar-btn" title="Profile" aria-label="Open Profile">
+        <img id="nav-avatar-img" alt="Profile" hidden />
+        <span id="nav-avatar-initials">U</span>
+      </button>
+
+      <button id="theme-toggle" type="button" class="dock-btn" aria-label="Toggle dark mode" title="Light / Dark Mode">
+        🌙
+      </button>
+
+      <button id="quick-prefs-btn" type="button" class="dock-btn" aria-label="Country and role settings" title="Currency &amp; Role" aria-expanded="false">
+        🌍
+      </button>
+
+      <button id="logout-btn" type="button" class="dock-btn dock-logout" aria-label="Sign Out" title="Sign Out">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+      </button>
+
+      <!-- Compact Popover for Country & Role -->
+      <div id="quick-prefs-popover" class="dock-popover glass-card" hidden>
+        <div class="field">
+          <label for="profile-country">Country / Currency</label>
+          <select id="profile-country" aria-label="Change country"></select>
+        </div>
+        <div class="field">
+          <label for="profile-role">Account Mode</label>
+          <select id="profile-role" aria-label="Change role">
+            <option value="student">🎓 Student (Pocket Money)</option>
+            <option value="employee">💼 Employee (Income)</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+
+    <!-- PAGE 1: DASHBOARD (Clean Apple-Style Brand Hero + Dynamic Swapping Spotlight) -->
     <main id="page-dashboard" class="page active-page">
       <div class="dashboard-content">
-        <!-- Hero Greeting & App Intro -->
+        <!-- Hero Greeting & Attractive Brand Lockup -->
         <section class="hero-section reveal-on-scroll is-visible">
-          <div class="hero-eyebrow">
-            <span>Finance Tracker</span>
-            <span class="dot-sep">·</span>
-            <span id="info-role-pill">🎓 Student Mode</span>
-            <span id="info-user-badge" class="badge">Guest</span>
+          <div class="hero-brand-lockup">
+            <div class="hero-wallet-badge" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none">
+                <rect x="6" y="14" width="52" height="40" rx="12" fill="#0f172a" />
+                <rect x="10" y="8" width="44" height="16" rx="5" fill="#38bdf8" />
+                <rect x="10" y="13" width="44" height="16" rx="5" fill="#10b981" />
+                <rect x="10" y="18" width="44" height="16" rx="5" fill="#f59e0b" />
+                <rect x="10" y="23" width="44" height="16" rx="5" fill="#f43f5e" />
+                <path
+                  d="M6 31C6 28.8 7.8 27 10 27H23C25.2 27 26.2 31.5 32 31.5C37.8 31.5 38.8 27 41 27H54C56.2 27 58 28.8 58 31V44C58 49.5 53.5 54 48 54H16C10.5 54 6 49.5 6 44V31Z"
+                  fill="#1e293b"
+                />
+              </svg>
+            </div>
+            <div class="hero-brand-text">
+              <span class="hero-wordmark">Finance <span class="hero-wordmark-accent">Tracker</span></span>
+              <span class="hero-tagline">
+                <span id="info-role-pill">🎓 Student Mode</span>
+                <span class="dot-sep">·</span>
+                <span id="info-user-badge">Guest</span>
+              </span>
+            </div>
           </div>
 
           <h1 class="hero-greeting">
             Hello, <span id="info-greeting-name" class="hero-name-accent">User</span>.
           </h1>
           <p class="hero-lead">
-            Your personal money companion—designed with Apple-inspired clarity for your country, currency, and daily cashflow.
+            Track every entry with Apple-inspired clarity—built around your country, currency, and lifestyle.
           </p>
 
           <div class="hero-meta">
-            <span class="hero-pill">Current Balance: <strong id="info-balance-preview" class="tabular">0</strong></span>
+            <span class="hero-pill">Balance: <strong id="info-balance-preview" class="tabular">0</strong></span>
             <span id="info-currency-pill" class="hero-subpill">INR (₹)</span>
           </div>
 
           <div class="hero-actions">
             <button id="info-open-tx-btn" type="button" class="btn-apple-primary">Open Transactions →</button>
-            <button id="info-explore-btn" type="button" class="btn-apple-ghost">Explore What's New ↓</button>
+            <button id="info-explore-btn" type="button" class="btn-apple-ghost">What's New ↓</button>
           </div>
         </section>
 
-        <!-- Feature Showcase Bento Grid (Floats over the zooming Wallet background) -->
-        <section id="info-features" class="bento-grid">
-          <article class="glass-card bento-stat reveal-on-scroll">
-            <div class="summary-top">
-              <span class="feature-tag">NEW FEATURE</span>
-              <span class="stat-icon income-icon" aria-hidden="true">📖</span>
+        <!-- Dynamic Swapping Feature Spotlight (Replaces static info tables) -->
+        <section id="info-features" class="spotlight-section reveal-on-scroll">
+          <div id="feature-stage" class="glass-card spotlight-card">
+            <div class="spotlight-top">
+              <span id="feature-tag" class="feature-tag">NEW FEATURE</span>
+              <div class="spotlight-nav">
+                <button id="feature-prev" type="button" class="spotlight-arrow" aria-label="Previous feature">‹</button>
+                <button id="feature-next" type="button" class="spotlight-arrow" aria-label="Next feature">›</button>
+              </div>
             </div>
-            <h3>3D Book-Opening Experience</h3>
-            <p class="bento-hint">
-              Every time you sign in or register, your personal wallet opens like a physical hardcover ledger straight into your workspace.
-            </p>
-          </article>
 
-          <article class="glass-card bento-stat reveal-on-scroll">
-            <div class="summary-top">
-              <span class="feature-tag">ADAPTIVE DESIGN</span>
-              <span class="stat-icon income-icon" aria-hidden="true">🌍</span>
-            </div>
-            <h3>Country &amp; Role Intelligence</h3>
-            <p class="bento-hint">
-              Automatically formats currency for your country (₹, $, £, €, ¥) and switches between <strong>Pocket Money</strong> for Students and <strong>Income</strong> for Employees.
-            </p>
-          </article>
-
-          <article class="glass-card bento-stat reveal-on-scroll">
-            <div class="summary-top">
-              <span class="feature-tag">VISUAL FLOW</span>
-              <span class="stat-icon expense-icon" aria-hidden="true">◔</span>
-            </div>
-            <h3>Unified Money Flow Graph</h3>
-            <p class="bento-hint">
-              See both your Pocket Money / Income and Expenses together in one interactive donut chart with category breakdown bars and live savings %.
-            </p>
-          </article>
-
-          <article class="glass-card bento-stat reveal-on-scroll">
-            <div class="summary-top">
-              <span class="feature-tag">SECURITY &amp; PROFILE</span>
-              <span class="stat-icon income-icon" aria-hidden="true">🔐</span>
-            </div>
-            <h3>Email OTP &amp; Personal Profile</h3>
-            <p class="bento-hint">
-              Sign in with Email, Username, or Mobile using password or hashed Email OTP, plus upload your cropped profile photo and personal bio.
-            </p>
-          </article>
-
-          <!-- Full-Width About / CTA Card -->
-          <article class="glass-card bento-recent info-cta-card reveal-on-scroll">
-            <div class="info-cta-row">
-              <div>
-                <span class="feature-tag">WHY FINANCE TRACKER</span>
-                <h2>Built cleanly from scratch to track every entry effortlessly.</h2>
-                <p class="bento-hint">
-                  Powered by Vanilla HTML/CSS/JS, Node.js, and PostgreSQL / SQLite—fast, minimal, and distraction-free. Head over to Transactions to log entries or inspect your full history.
+            <div id="feature-slide-body" class="spotlight-body">
+              <div id="feature-icon" class="spotlight-icon" aria-hidden="true">📖</div>
+              <div class="spotlight-copy">
+                <h2 id="feature-title">3D Book-Opening Launch</h2>
+                <p id="feature-desc">
+                  Every time you log in or register, your personal wallet opens like a physical hardcover ledger straight into your workspace.
                 </p>
               </div>
-              <div class="info-cta-actions">
-                <button id="info-cta-tx-btn" type="button" class="btn-apple-primary">Go to Transactions</button>
-                <button id="info-cta-profile-btn" type="button" class="btn-apple-ghost">Edit Profile</button>
-              </div>
             </div>
-          </article>
+
+            <div class="spotlight-footer">
+              <div id="feature-dots" class="spotlight-dots" role="tablist" aria-label="Feature highlights"></div>
+              <button id="info-cta-tx-btn" type="button" class="btn-link">Start Tracking →</button>
+            </div>
+          </div>
         </section>
       </div>
     </main>

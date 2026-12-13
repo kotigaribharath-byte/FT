@@ -81,7 +81,10 @@ const newPasswordInput = document.getElementById('new-password');
 const confirmPasswordInput = document.getElementById('confirm-password');
 const passwordErrorEl = document.getElementById('password-error');
 
-// Dashboard App Info elements
+// Dashboard App Info & Dynamic Spotlight elements
+const navBrandBtnEl = document.getElementById('nav-brand-btn');
+const quickPrefsBtnEl = document.getElementById('quick-prefs-btn');
+const quickPrefsPopoverEl = document.getElementById('quick-prefs-popover');
 const infoRolePillEl = document.getElementById('info-role-pill');
 const infoUserBadgeEl = document.getElementById('info-user-badge');
 const infoGreetingNameEl = document.getElementById('info-greeting-name');
@@ -91,7 +94,15 @@ const infoOpenTxBtnEl = document.getElementById('info-open-tx-btn');
 const infoExploreBtnEl = document.getElementById('info-explore-btn');
 const infoFeaturesEl = document.getElementById('info-features');
 const infoCtaTxBtnEl = document.getElementById('info-cta-tx-btn');
-const infoCtaProfileBtnEl = document.getElementById('info-cta-profile-btn');
+const featureStageEl = document.getElementById('feature-stage');
+const featureSlideBodyEl = document.getElementById('feature-slide-body');
+const featureTagEl = document.getElementById('feature-tag');
+const featureIconEl = document.getElementById('feature-icon');
+const featureTitleEl = document.getElementById('feature-title');
+const featureDescEl = document.getElementById('feature-desc');
+const featurePrevEl = document.getElementById('feature-prev');
+const featureNextEl = document.getElementById('feature-next');
+const featureDotsEl = document.getElementById('feature-dots');
 
 // Transactions Sub-Pages
 const subpageTabs = document.querySelectorAll('.subpage-tab');
@@ -1154,6 +1165,26 @@ for (const link of navLinks) {
   link.addEventListener('click', () => switchPage(link.dataset.page));
 }
 
+navBrandBtnEl.addEventListener('click', () => switchPage('dashboard'));
+
+quickPrefsBtnEl.addEventListener('click', (event) => {
+  event.stopPropagation();
+  const nextHidden = !quickPrefsPopoverEl.hidden;
+  quickPrefsPopoverEl.hidden = nextHidden;
+  quickPrefsBtnEl.setAttribute('aria-expanded', String(!nextHidden));
+});
+
+document.addEventListener('click', (event) => {
+  if (
+    !quickPrefsPopoverEl.hidden &&
+    !quickPrefsPopoverEl.contains(event.target) &&
+    event.target !== quickPrefsBtnEl
+  ) {
+    quickPrefsPopoverEl.hidden = true;
+    quickPrefsBtnEl.setAttribute('aria-expanded', 'false');
+  }
+});
+
 for (const tab of subpageTabs) {
   tab.addEventListener('click', () => switchTxSubpage(tab.dataset.subpage));
 }
@@ -1164,7 +1195,7 @@ infoOpenTxBtnEl.addEventListener('click', () => {
 });
 
 infoExploreBtnEl.addEventListener('click', () => {
-  infoFeaturesEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  infoFeaturesEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
 infoCtaTxBtnEl.addEventListener('click', () => {
@@ -1172,9 +1203,93 @@ infoCtaTxBtnEl.addEventListener('click', () => {
   switchTxSubpage('overview');
 });
 
-infoCtaProfileBtnEl.addEventListener('click', () => switchPage('profile'));
-
 viewAllTxBtnEl.addEventListener('click', () => switchTxSubpage('history'));
+
+// --- Dynamic Swapping Feature Spotlight ---
+
+const FEATURE_SLIDES = [
+  {
+    tag: 'NEW FEATURE',
+    icon: '📖',
+    title: '3D Book-Opening Launch',
+    desc: 'Every time you log in or register, your personal wallet opens like a physical hardcover ledger straight into your workspace.',
+  },
+  {
+    tag: 'ADAPTIVE DESIGN',
+    icon: '🌍',
+    title: 'Country & Role Intelligence',
+    desc: 'Automatically formats currency for your country (₹, $, £, €, ¥) and switches Pocket Money for Students or Income for Employees.',
+  },
+  {
+    tag: 'VISUAL FLOW',
+    icon: '◔',
+    title: 'Unified Money Flow Graph',
+    desc: 'See both your Pocket Money / Income and Expenses together in one interactive donut chart with category bars and savings rate.',
+  },
+  {
+    tag: 'SECURITY & PROFILE',
+    icon: '🔐',
+    title: 'Email OTP & Personal Profile',
+    desc: 'Sign in with Email, Username, or Mobile via salted password or hashed Email OTP, plus upload your cropped profile photo.',
+  },
+];
+
+let currentFeatureIndex = 0;
+let featureSwapTimer = null;
+let featureAutoTimer = null;
+
+function renderFeatureDots() {
+  featureDotsEl.replaceChildren();
+  FEATURE_SLIDES.forEach((slide, idx) => {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = `spotlight-dot${idx === currentFeatureIndex ? ' active' : ''}`;
+    dot.setAttribute('aria-label', `Show ${slide.title}`);
+    dot.addEventListener('click', () => goToFeatureSlide(idx));
+    featureDotsEl.appendChild(dot);
+  });
+}
+
+function goToFeatureSlide(nextIndex) {
+  const normalized = (nextIndex + FEATURE_SLIDES.length) % FEATURE_SLIDES.length;
+  if (normalized === currentFeatureIndex && featureDotsEl.children.length > 0) return;
+  currentFeatureIndex = normalized;
+  renderFeatureDots();
+
+  clearTimeout(featureSwapTimer);
+  featureSlideBodyEl.classList.add('is-swapping');
+  featureSwapTimer = setTimeout(() => {
+    const slide = FEATURE_SLIDES[currentFeatureIndex];
+    featureTagEl.textContent = slide.tag;
+    featureIconEl.textContent = slide.icon;
+    featureTitleEl.textContent = slide.title;
+    featureDescEl.textContent = slide.desc;
+    featureSlideBodyEl.classList.remove('is-swapping');
+  }, 180);
+}
+
+function startFeatureAutoSwap() {
+  clearInterval(featureAutoTimer);
+  featureAutoTimer = setInterval(() => {
+    goToFeatureSlide(currentFeatureIndex + 1);
+  }, 4200);
+}
+
+featurePrevEl.addEventListener('click', () => {
+  goToFeatureSlide(currentFeatureIndex - 1);
+  startFeatureAutoSwap();
+});
+
+featureNextEl.addEventListener('click', () => {
+  goToFeatureSlide(currentFeatureIndex + 1);
+  startFeatureAutoSwap();
+});
+
+featureStageEl.addEventListener('mouseenter', () => clearInterval(featureAutoTimer));
+featureStageEl.addEventListener('mouseleave', startFeatureAutoSwap);
+
+renderFeatureDots();
+startFeatureAutoSwap();
 
 heroAddBtnEl.addEventListener('click', () => {
   quickAddCardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
