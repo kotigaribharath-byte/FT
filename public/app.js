@@ -5,6 +5,7 @@ const state = {
   transactions: [],
   type: 'expense',
   page: 'dashboard',
+  txSubpage: 'overview',
   loginMethod: 'password',
 };
 
@@ -79,6 +80,25 @@ const currentPasswordInput = document.getElementById('current-password');
 const newPasswordInput = document.getElementById('new-password');
 const confirmPasswordInput = document.getElementById('confirm-password');
 const passwordErrorEl = document.getElementById('password-error');
+
+// Dashboard App Info elements
+const infoRolePillEl = document.getElementById('info-role-pill');
+const infoUserBadgeEl = document.getElementById('info-user-badge');
+const infoGreetingNameEl = document.getElementById('info-greeting-name');
+const infoBalancePreviewEl = document.getElementById('info-balance-preview');
+const infoCurrencyPillEl = document.getElementById('info-currency-pill');
+const infoOpenTxBtnEl = document.getElementById('info-open-tx-btn');
+const infoExploreBtnEl = document.getElementById('info-explore-btn');
+const infoFeaturesEl = document.getElementById('info-features');
+const infoCtaTxBtnEl = document.getElementById('info-cta-tx-btn');
+const infoCtaProfileBtnEl = document.getElementById('info-cta-profile-btn');
+
+// Transactions Sub-Pages
+const subpageTabs = document.querySelectorAll('.subpage-tab');
+const txSubpages = {
+  overview: document.getElementById('tx-subpage-overview'),
+  history: document.getElementById('tx-subpage-history'),
+};
 
 // Summary & Tracker elements
 const totalBalanceEl = document.getElementById('total-balance');
@@ -282,6 +302,13 @@ function applyUserProfileToUI() {
   heroRolePillEl.textContent =
     state.user.role === 'student' ? '🎓 Student · Pocket Money' : '💼 Employee · Income';
 
+  // Dashboard App Info hero sync
+  infoGreetingNameEl.textContent = state.user.name;
+  infoUserBadgeEl.textContent = state.user.is_guest ? 'Guest' : `@${state.user.username}`;
+  infoRolePillEl.textContent =
+    state.user.role === 'student' ? '🎓 Student Mode' : '💼 Employee Mode';
+  infoCurrencyPillEl.textContent = `${country.name} · ${country.currency} (${country.symbol})`;
+
   amountLabelEl.textContent = `Amount (${country.symbol})`;
   amountInput.step = country.decimals === 0 ? '1' : '0.01';
   amountInput.min = country.decimals === 0 ? '1' : '0.01';
@@ -426,6 +453,7 @@ function renderDonutChart(summary) {
 function renderSummary(summary) {
   const incomeLabel = getIncomeLabel();
   totalBalanceEl.textContent = formatMoney(summary.balance_cents);
+  infoBalancePreviewEl.textContent = formatMoney(summary.balance_cents);
   totalIncomeEl.textContent = formatMoney(summary.income_cents);
   totalExpenseEl.textContent = formatMoney(summary.expense_cents);
 
@@ -1110,11 +1138,43 @@ function switchPage(pageName) {
   scheduleWalletUpdate();
 }
 
+function switchTxSubpage(subpageName) {
+  state.txSubpage = subpageName;
+  for (const tab of subpageTabs) {
+    tab.classList.toggle('active', tab.dataset.subpage === subpageName);
+  }
+  for (const [key, panel] of Object.entries(txSubpages)) {
+    if (panel) {
+      panel.hidden = key !== subpageName;
+    }
+  }
+}
+
 for (const link of navLinks) {
   link.addEventListener('click', () => switchPage(link.dataset.page));
 }
 
-viewAllTxBtnEl.addEventListener('click', () => switchPage('transactions'));
+for (const tab of subpageTabs) {
+  tab.addEventListener('click', () => switchTxSubpage(tab.dataset.subpage));
+}
+
+infoOpenTxBtnEl.addEventListener('click', () => {
+  switchPage('transactions');
+  switchTxSubpage('overview');
+});
+
+infoExploreBtnEl.addEventListener('click', () => {
+  infoFeaturesEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+infoCtaTxBtnEl.addEventListener('click', () => {
+  switchPage('transactions');
+  switchTxSubpage('overview');
+});
+
+infoCtaProfileBtnEl.addEventListener('click', () => switchPage('profile'));
+
+viewAllTxBtnEl.addEventListener('click', () => switchTxSubpage('history'));
 
 heroAddBtnEl.addEventListener('click', () => {
   quickAddCardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });

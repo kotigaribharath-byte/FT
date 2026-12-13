@@ -262,36 +262,136 @@
       </div>
     </header>
 
-    <!-- PAGE 1: DASHBOARD (with Scroll-Zooming Apple Wallet Background) -->
+    <!-- PAGE 1: DASHBOARD (Apple-Style App Info & Features Showcase) -->
     <main id="page-dashboard" class="page active-page">
       <div class="dashboard-content">
-        <!-- Apple-Style Hero Section -->
+        <!-- Hero Greeting & App Intro -->
         <section class="hero-section reveal-on-scroll is-visible">
           <div class="hero-eyebrow">
-            <span>Personal Wallet</span>
+            <span>Finance Tracker</span>
             <span class="dot-sep">·</span>
-            <strong id="user-name">User</strong>
-            <span id="user-badge" class="badge">Guest</span>
+            <span id="info-role-pill">🎓 Student Mode</span>
+            <span id="info-user-badge" class="badge">Guest</span>
           </div>
 
-          <h1 class="hero-title">Your Balance.</h1>
-          <div id="total-balance" class="hero-balance tabular">0</div>
+          <h1 class="hero-greeting">
+            Hello, <span id="info-greeting-name" class="hero-name-accent">User</span>.
+          </h1>
+          <p class="hero-lead">
+            Your personal money companion—designed with Apple-inspired clarity for your country, currency, and daily cashflow.
+          </p>
 
+          <div class="hero-meta">
+            <span class="hero-pill">Current Balance: <strong id="info-balance-preview" class="tabular">0</strong></span>
+            <span id="info-currency-pill" class="hero-subpill">INR (₹)</span>
+          </div>
+
+          <div class="hero-actions">
+            <button id="info-open-tx-btn" type="button" class="btn-apple-primary">Open Transactions →</button>
+            <button id="info-explore-btn" type="button" class="btn-apple-ghost">Explore What's New ↓</button>
+          </div>
+        </section>
+
+        <!-- Feature Showcase Bento Grid (Floats over the zooming Wallet background) -->
+        <section id="info-features" class="bento-grid">
+          <article class="glass-card bento-stat reveal-on-scroll">
+            <div class="summary-top">
+              <span class="feature-tag">NEW FEATURE</span>
+              <span class="stat-icon income-icon" aria-hidden="true">📖</span>
+            </div>
+            <h3>3D Book-Opening Experience</h3>
+            <p class="bento-hint">
+              Every time you sign in or register, your personal wallet opens like a physical hardcover ledger straight into your workspace.
+            </p>
+          </article>
+
+          <article class="glass-card bento-stat reveal-on-scroll">
+            <div class="summary-top">
+              <span class="feature-tag">ADAPTIVE DESIGN</span>
+              <span class="stat-icon income-icon" aria-hidden="true">🌍</span>
+            </div>
+            <h3>Country &amp; Role Intelligence</h3>
+            <p class="bento-hint">
+              Automatically formats currency for your country (₹, $, £, €, ¥) and switches between <strong>Pocket Money</strong> for Students and <strong>Income</strong> for Employees.
+            </p>
+          </article>
+
+          <article class="glass-card bento-stat reveal-on-scroll">
+            <div class="summary-top">
+              <span class="feature-tag">VISUAL FLOW</span>
+              <span class="stat-icon expense-icon" aria-hidden="true">◔</span>
+            </div>
+            <h3>Unified Money Flow Graph</h3>
+            <p class="bento-hint">
+              See both your Pocket Money / Income and Expenses together in one interactive donut chart with category breakdown bars and live savings %.
+            </p>
+          </article>
+
+          <article class="glass-card bento-stat reveal-on-scroll">
+            <div class="summary-top">
+              <span class="feature-tag">SECURITY &amp; PROFILE</span>
+              <span class="stat-icon income-icon" aria-hidden="true">🔐</span>
+            </div>
+            <h3>Email OTP &amp; Personal Profile</h3>
+            <p class="bento-hint">
+              Sign in with Email, Username, or Mobile using password or hashed Email OTP, plus upload your cropped profile photo and personal bio.
+            </p>
+          </article>
+
+          <!-- Full-Width About / CTA Card -->
+          <article class="glass-card bento-recent info-cta-card reveal-on-scroll">
+            <div class="info-cta-row">
+              <div>
+                <span class="feature-tag">WHY FINANCE TRACKER</span>
+                <h2>Built cleanly from scratch to track every entry effortlessly.</h2>
+                <p class="bento-hint">
+                  Powered by Vanilla HTML/CSS/JS, Node.js, and PostgreSQL / SQLite—fast, minimal, and distraction-free. Head over to Transactions to log entries or inspect your full history.
+                </p>
+              </div>
+              <div class="info-cta-actions">
+                <button id="info-cta-tx-btn" type="button" class="btn-apple-primary">Go to Transactions</button>
+                <button id="info-cta-profile-btn" type="button" class="btn-apple-ghost">Edit Profile</button>
+              </div>
+            </div>
+          </article>
+        </section>
+      </div>
+    </main>
+
+    <!-- PAGE 2: TRANSACTIONS (Overview Sub-Page + All History Sub-Page) -->
+    <main id="page-transactions" class="page container" hidden>
+      <!-- Sub-Page Navigation Bar -->
+      <div class="subpage-bar">
+        <div class="subpage-tabs" role="tablist" aria-label="Transactions sections">
+          <button type="button" class="subpage-tab active" data-subpage="overview">Overview &amp; Quick Entry</button>
+          <button type="button" class="subpage-tab" data-subpage="history">All History</button>
+        </div>
+        <div class="subpage-user-pill">
+          <strong id="user-name">User</strong>
+          <span id="user-badge" class="badge">Guest</span>
+        </div>
+      </div>
+
+      <!-- SUB-PAGE 1: OVERVIEW (Moved Previous Dashboard Workspace) -->
+      <div id="tx-subpage-overview" class="tx-subpage">
+        <section class="tx-balance-banner glass-card">
+          <div>
+            <span class="label">Total Balance</span>
+            <div id="total-balance" class="tx-hero-balance tabular">0</div>
+          </div>
           <div class="hero-meta">
             <span id="savings-pill" class="hero-pill">Ready</span>
             <span id="hero-role-pill" class="hero-subpill">Student Mode</span>
           </div>
-
           <div class="hero-actions">
             <button id="hero-add-btn" type="button" class="btn-apple-primary">+ Add Entry</button>
-            <button id="hero-explore-btn" type="button" class="btn-apple-ghost">Explore Breakdown ↓</button>
+            <button id="hero-explore-btn" type="button" class="btn-apple-ghost">View Breakdown ↓</button>
           </div>
         </section>
 
-        <!-- Bento Grid Section (Floats over the zooming Wallet background) -->
         <section id="dashboard-bento" class="bento-grid">
           <!-- Bento 1: Pocket Money / Income -->
-          <article class="glass-card bento-stat income reveal-on-scroll">
+          <article class="glass-card bento-stat income">
             <div class="summary-top">
               <span id="income-card-label" class="label">Total Income</span>
               <span class="stat-icon income-icon" aria-hidden="true">↗</span>
@@ -301,7 +401,7 @@
           </article>
 
           <!-- Bento 2: Total Expenses -->
-          <article class="glass-card bento-stat expense reveal-on-scroll">
+          <article class="glass-card bento-stat expense">
             <div class="summary-top">
               <span class="label">Total Expenses</span>
               <span class="stat-icon expense-icon" aria-hidden="true">↘</span>
@@ -311,7 +411,7 @@
           </article>
 
           <!-- Bento 3: Donut Graph & Breakdown -->
-          <article class="glass-card bento-chart reveal-on-scroll">
+          <article class="glass-card bento-chart">
             <div class="section-head">
               <h2>Money Flow</h2>
               <span id="breakdown-subtitle" class="muted-small">All categories</span>
@@ -333,7 +433,7 @@
           </article>
 
           <!-- Bento 4: Quick Add Transaction -->
-          <article id="quick-add-card" class="glass-card bento-form reveal-on-scroll">
+          <article id="quick-add-card" class="glass-card bento-form">
             <h2>Quick Entry</h2>
             <form id="transaction-form" class="tx-form">
               <div class="type-toggle" role="group" aria-label="Transaction type">
@@ -384,13 +484,13 @@
           </article>
 
           <!-- Bento 5 (Full Width): Recent Activity Preview -->
-          <article class="glass-card bento-recent reveal-on-scroll">
+          <article class="glass-card bento-recent">
             <div class="section-head">
               <div>
                 <h2>Recent Activity</h2>
                 <span class="muted-small">Latest entries at a glance</span>
               </div>
-              <button type="button" id="view-all-tx-btn" class="btn-link">View all →</button>
+              <button type="button" id="view-all-tx-btn" class="btn-link">All History →</button>
             </div>
             <ul id="recent-list" class="tx-list">
               <li class="empty-state">No transactions yet. Add your first one above!</li>
@@ -398,38 +498,38 @@
           </article>
         </section>
       </div>
-    </main>
 
-    <!-- PAGE 2: TRANSACTIONS (Full Ledger) -->
-    <main id="page-transactions" class="page container" hidden>
-      <section class="glass-card transactions-card">
-        <div class="list-header">
-          <div>
-            <h2>All Transactions</h2>
-            <span id="tx-count" class="muted-small">0 items</span>
+      <!-- SUB-PAGE 2: ALL HISTORY (Full Searchable & Filterable Ledger) -->
+      <div id="tx-subpage-history" class="tx-subpage" hidden>
+        <section class="glass-card transactions-card">
+          <div class="list-header">
+            <div>
+              <h2>All Transactions</h2>
+              <span id="tx-count" class="muted-small">0 items</span>
+            </div>
+            <div class="filters">
+              <input
+                id="filter-search"
+                type="search"
+                placeholder="Search notes..."
+                aria-label="Search transactions"
+              />
+              <select id="filter-type" aria-label="Filter by type">
+                <option value="">All Types</option>
+                <option value="expense">Expenses</option>
+                <option id="filter-income-option" value="income">Income</option>
+              </select>
+              <select id="filter-category" aria-label="Filter by category">
+                <option value="">All Categories</option>
+              </select>
+            </div>
           </div>
-          <div class="filters">
-            <input
-              id="filter-search"
-              type="search"
-              placeholder="Search notes..."
-              aria-label="Search transactions"
-            />
-            <select id="filter-type" aria-label="Filter by type">
-              <option value="">All Types</option>
-              <option value="expense">Expenses</option>
-              <option id="filter-income-option" value="income">Income</option>
-            </select>
-            <select id="filter-category" aria-label="Filter by category">
-              <option value="">All Categories</option>
-            </select>
-          </div>
-        </div>
 
-        <ul id="transaction-list" class="tx-list">
-          <li class="empty-state">No transactions yet.</li>
-        </ul>
-      </section>
+          <ul id="transaction-list" class="tx-list">
+            <li class="empty-state">No transactions yet.</li>
+          </ul>
+        </section>
+      </div>
     </main>
 
     <!-- PAGE 3: ANALYTICS (Starter placeholder ready for next design step) -->
@@ -437,7 +537,7 @@
       <section class="glass-card">
         <h2>Analytics</h2>
         <p class="subtitle">
-          We'll design this Analytics page together next—for now your live breakdown &amp; donut graph are on the Dashboard!
+          We'll design this Analytics page together next—for now your live breakdown &amp; donut graph are inside Transactions → Overview!
         </p>
       </section>
     </main>
